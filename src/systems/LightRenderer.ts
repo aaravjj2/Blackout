@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import * as Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT, COLOR_DARKNESS, COLOR_DARKNESS_ALPHA } from '../utils/constants.js';
 import type { Player } from '../entities/Player.js';
 
