@@ -2,6 +2,8 @@ import * as Phaser from 'phaser';
 import { Player } from '../entities/Player.js';
 import { Moth } from '../entities/Moth.js';
 import { Shade } from '../entities/Shade.js';
+import { VoidEntity } from '../entities/VoidEntity.js';
+import { MirrorSystem } from '../systems/MirrorSystem.js';
 import { LightRenderer } from '../systems/LightRenderer.js';
 import { AudioEngine } from '../audio/AudioEngine.js';
 import { ALL_LEVELS } from '../levels/levelData.js';
@@ -16,23 +18,29 @@ export class GameScene extends Phaser.Scene {
   private player!: Player;
   private moths: Moth[] = [];
   private shades: Shade[] = [];
+  private voids: VoidEntity[] = [];
+  private mirrorSystem!: MirrorSystem;
   private lightRenderer!: LightRenderer;
   private audioEngine!: AudioEngine;
   private walls: Rect[] = [];
+  private activeWalls: Rect[] = [];
   private levelIndex = 0;
-  private levelData = ALL_LEVELS[0];
   private collectibles: { x: number; y: number; collected: boolean }[] = [];
 
-  // Graphics objects
+  // Graphics
   private wallGraphics!: Phaser.GameObjects.Graphics;
   private playerGraphics!: Phaser.GameObjects.Graphics;
   private mothGraphics!: Phaser.GameObjects.Graphics;
   private shadeGraphics!: Phaser.GameObjects.Graphics;
-  private exitGraphics!: Phaser.GameObjects.Graphics;
+  private voidGraphics!: Phaser.GameObjects.Graphics;
   private collectibleGraphics!: Phaser.GameObjects.Graphics;
+  private mirrorGraphics!: Phaser.GameObjects.Graphics;
+  private sensorGraphics!: Phaser.GameObjects.Graphics;
+  private doorGraphics!: Phaser.GameObjects.Graphics;
 
   // HUD
   private brightnessArc!: Phaser.GameObjects.Graphics;
+  private voidDots!: Phaser.GameObjects.Graphics;
   private levelText!: Phaser.GameObjects.Text;
 
   // Death state
@@ -40,13 +48,13 @@ export class GameScene extends Phaser.Scene {
   private deathText!: Phaser.GameObjects.Text;
   private restartText!: Phaser.GameObjects.Text;
   private deathTimer = 0;
-
-  // Cached keys
   private spaceKey!: Phaser.Input.Keyboard.Key;
-  private shiftKey!: Phaser.Input.Keyboard.Key;
 
-  // Moth trail tracking
+  // Moth trails
   private mothTrails: { x: number; y: number; alpha: number }[][] = [];
+
+  // Level data reference
+  private get levelData() { return ALL_LEVELS[this.levelIndex] ?? ALL_LEVELS[0]; }
 
   constructor() {
     super({ key: 'GameScene' });
@@ -55,98 +63,83 @@ export class GameScene extends Phaser.Scene {
   init(data: { audioEngine: AudioEngine; levelIndex: number }): void {
     this.audioEngine = data.audioEngine;
     this.levelIndex = data.levelIndex ?? 0;
-    this.levelData = ALL_LEVELS[this.levelIndex] ?? ALL_LEVELS[0];
   }
 
   create(): void {
     this.dead = false;
-    this.walls = this.levelData.walls;
+    this.walls = [...this.levelData.walls];
+    this.activeWalls = this.buildActiveWalls();
 
-    // Draw floor
+    // Floor
     const floor = this.add.graphics();
     floor.fillStyle(COLOR_FLOOR, 1);
     floor.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-    // Draw walls
+    // Walls
     this.wallGraphics = this.add.graphics();
-    for (const wall of this.walls) {
-      this.wallGraphics.fillStyle(COLOR_WALL, 1);
-      this.wallGraphics.fillRect(wall.x, wall.y, wall.w, wall.h);
-      this.wallGraphics.lineStyle(1, COLOR_WALL_OUTLINE, 0.5);
-      this.wallGraphics.strokeRect(wall.x, wall.y, wall.w, wall.h);
-    }
+    this.drawWalls();
 
-    // Draw exit
-    this.exitGraphics = this.add.graphics();
-    this.exitGraphics.fillStyle(COLOR_EXIT, 0.7);
-    this.exitGraphics.fillRect(
-      this.levelData.exit.x, this.levelData.exit.y,
-      this.levelData.exit.w, this.levelData.exit.h
-    );
-    this.exitGraphics.fillStyle(COLOR_EXIT, 0.15);
-    this.exitGraphics.fillRect(
-      this.levelData.exit.x - 10, this.levelData.exit.y - 10,
-      this.levelData.exit.w + 20, this.levelData.exit.h + 20
-    );
+    // Exit
+    const exitGfx = this.add.graphics();
+    exitGfx.fillStyle(COLOR_EXIT, 0.7);
+    exitGfx.fillRect(this.levelData.exit.x, this.levelData.exit.y, this.levelData.exit.w, this.levelData.exit.h);
+    exitGfx.fillStyle(COLOR_EXIT, 0.15);
+    exitGfx.fillRect(this.levelData.exit.x - 10, this.levelData.exit.y - 10, this.levelData.exit.w + 20, this.levelData.exit.h + 20);
 
-    // Create player
-    this.player = new Player(
-      this,
-      this.levelData.playerStart.x,
-      this.levelData.playerStart.y
-    );
+    // Player
+    this.player = new Player(this, this.levelData.playerStart.x, this.levelData.playerStart.y);
 
-    // Create moths
+    // Enemies
     this.moths = this.levelData.moths.map(m => new Moth(m.x, m.y));
     this.mothTrails = this.moths.map(() => []);
-
-    // Create shades
     this.shades = this.levelData.shades.map(s => new Shade(s));
+    this.voids = this.levelData.voids.map(v => new VoidEntity(v.x, v.y));
 
-    // Create collectibles
+    // Collectibles
     this.collectibles = this.levelData.collectibles.map(c => ({ ...c, collected: false }));
+
+    // Mirror system
+    this.mirrorSystem = new MirrorSystem(
+      [...this.levelData.mirrors],
+      this.levelData.sensors.map(s => ({ ...s })),
+      this.levelData.doors.map(d => ({ ...d, rect: { ...d.rect } })),
+    );
 
     // Graphics objects
     this.playerGraphics = this.add.graphics();
     this.mothGraphics = this.add.graphics();
     this.shadeGraphics = this.add.graphics();
+    this.voidGraphics = this.add.graphics();
     this.collectibleGraphics = this.add.graphics();
+    this.mirrorGraphics = this.add.graphics();
+    this.sensorGraphics = this.add.graphics();
+    this.doorGraphics = this.add.graphics();
 
-    // Light renderer (on top of everything)
+    // Light renderer
     this.lightRenderer = new LightRenderer(this);
 
     // HUD
     this.brightnessArc = this.add.graphics();
     this.brightnessArc.setDepth(200);
+    this.voidDots = this.add.graphics();
+    this.voidDots.setDepth(200);
     this.levelText = this.add.text(GAME_WIDTH - 40, 12, `${this.levelData.id}`, {
-      fontSize: '12px',
-      color: '#6B6560',
-      fontFamily: 'monospace',
+      fontSize: '12px', color: '#6B6560', fontFamily: 'monospace',
     });
     this.levelText.setDepth(200);
 
-    // Death text (hidden initially)
+    // Death text
     this.deathText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, 'extinguished.', {
-      fontSize: '20px',
-      color: '#F5F0E8',
-      fontFamily: 'monospace',
+      fontSize: '20px', color: '#F5F0E8', fontFamily: 'monospace',
     });
-    this.deathText.setOrigin(0.5);
-    this.deathText.setAlpha(0);
-    this.deathText.setDepth(300);
+    this.deathText.setOrigin(0.5).setAlpha(0).setDepth(300);
 
     this.restartText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 20, '[space] to rekindle', {
-      fontSize: '14px',
-      color: '#6B6560',
-      fontFamily: 'monospace',
+      fontSize: '14px', color: '#6B6560', fontFamily: 'monospace',
     });
-    this.restartText.setOrigin(0.5);
-    this.restartText.setAlpha(0);
-    this.restartText.setDepth(300);
+    this.restartText.setOrigin(0.5).setAlpha(0).setDepth(300);
 
-    // Input - cache keys
     this.spaceKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
-    this.shiftKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
   }
 
   update(_time: number, delta: number): void {
@@ -155,79 +148,176 @@ export class GameScene extends Phaser.Scene {
     if (this.dead) {
       this.deathTimer += dt;
       this.deathText.setAlpha(Math.min(1, this.deathTimer / 0.3));
-      if (this.deathTimer > 0.8) {
-        this.restartText.setAlpha(Math.min(1, (this.deathTimer - 0.8) / 0.5));
-      }
-      if (this.spaceKey.isDown && this.deathTimer > 0.5) {
-        this.restartLevel();
-      }
+      if (this.deathTimer > 0.8) this.restartText.setAlpha(Math.min(1, (this.deathTimer - 0.8) / 0.5));
+      if (this.spaceKey.isDown && this.deathTimer > 0.5) this.restartLevel();
       return;
     }
 
     // Update player
-    this.player.update(dt, this.walls);
+    this.player.update(dt, this.activeWalls);
 
     // Update moths
-    for (const moth of this.moths) {
-      moth.update(dt, this.player, this.moths, this.walls);
-    }
+    for (const moth of this.moths) moth.update(dt, this.player, this.moths, this.activeWalls);
 
     // Update shades
-    for (const shade of this.shades) {
-      shade.update(dt, this.walls);
-    }
+    for (const shade of this.shades) shade.update(dt, this.activeWalls);
+
+    // Update voids
+    for (const v of this.voids) v.update(dt, this.player.x, this.player.y, this.activeWalls);
+
+    // Update mirror system
+    this.mirrorSystem.update(this.player.x, this.player.y, this.player.brightness, this.activeWalls);
+    this.activeWalls = this.buildActiveWalls();
 
     // Check moth collisions
     for (const moth of this.moths) {
-      if (moth.checkPlayerCollision(this.player)) {
-        this.killPlayer();
-        return;
-      }
+      if (moth.checkPlayerCollision(this.player)) { this.killPlayer(); return; }
     }
 
     // Check shade collisions
     for (const shade of this.shades) {
-      if (shade.checkPlayerCollision(this.player.x, this.player.y, PLAYER_SIZE / 2)) {
-        this.killPlayer();
-        return;
+      if (shade.checkPlayerCollision(this.player.x, this.player.y, PLAYER_SIZE / 2)) { this.killPlayer(); return; }
+    }
+
+    // Check void contacts (degrade brightness, not instant death)
+    for (const v of this.voids) {
+      if (v.checkPlayerContact(this.player.x, this.player.y)) {
+        if (this.player.voidContacts < 3) {
+          this.player.voidContacts++;
+          this.player.maxBrightness = Math.max(0.1, 1.0 - this.player.voidContacts * 0.3);
+          // Push void away slightly to prevent repeated triggers
+          v.x += (v.x - this.player.x) * 0.5;
+          v.y += (v.y - this.player.y) * 0.5;
+          this.audioEngine.playDeath(); // reuse death sound for now
+        }
+        if (this.player.voidContacts >= 3) {
+          // 3 void contacts = effectively dead (snuffed only)
+          this.killPlayer();
+          return;
+        }
       }
     }
 
-    // Check collectible pickups
+    // Check collectibles
     for (const c of this.collectibles) {
-      if (c.collected) continue;
-      if (dist(this.player.x, this.player.y, c.x, c.y) < 15) {
-        c.collected = true;
-      }
+      if (!c.collected && dist(this.player.x, this.player.y, c.x, c.y) < 15) c.collected = true;
     }
 
-    // Check exit
+    // Check exit (only if door is open or no doors)
+    const doorsOpen = this.mirrorSystem.doors.every(d => d.isOpen);
+    const hasDoors = this.mirrorSystem.doors.length > 0;
+    const canExit = hasDoors ? doorsOpen : true;
     const allCollected = this.collectibles.every(c => c.collected);
     const needsCollectibles = this.collectibles.length > 0;
-    const canExit = needsCollectibles ? allCollected : true;
+    const fullyReady = canExit && (needsCollectibles ? allCollected : true);
 
-    if (canExit && pointInRect(this.player.x, this.player.y, this.levelData.exit)) {
+    if (fullyReady && pointInRect(this.player.x, this.player.y, this.levelData.exit)) {
       this.completeLevel();
       return;
     }
 
-    // Update audio
+    // Audio
     this.audioEngine.updateBrightness(this.player.brightness);
 
-    // Render
+    // Render everything
+    this.renderDoors();
+    this.renderMirrors();
+    this.renderSensors();
     this.renderCollectibles();
+    this.renderVoids();
     this.renderShades();
     this.renderPlayer();
     this.renderMoths();
     this.lightRenderer.render(this.player);
+    this.renderMirrorBeams();
     this.renderHUD();
+  }
+
+  private buildActiveWalls(): Rect[] {
+    const closedDoors = this.mirrorSystem.doors
+      .filter(d => !d.isOpen)
+      .map(d => d.rect);
+    return [...this.walls, ...closedDoors];
+  }
+
+  private drawWalls(): void {
+    this.wallGraphics.clear();
+    for (const wall of this.walls) {
+      this.wallGraphics.fillStyle(COLOR_WALL, 1);
+      this.wallGraphics.fillRect(wall.x, wall.y, wall.w, wall.h);
+      this.wallGraphics.lineStyle(1, COLOR_WALL_OUTLINE, 0.5);
+      this.wallGraphics.strokeRect(wall.x, wall.y, wall.w, wall.h);
+    }
+  }
+
+  private renderDoors(): void {
+    this.doorGraphics.clear();
+    for (const door of this.mirrorSystem.doors) {
+      if (door.isOpen) {
+        // Open door - faint outline
+        this.doorGraphics.lineStyle(1, 0x1D9E75, 0.3);
+        this.doorGraphics.strokeRect(door.rect.x, door.rect.y, door.rect.w, door.rect.h);
+      } else {
+        // Closed door - solid block
+        this.doorGraphics.fillStyle(0x2A2825, 1);
+        this.doorGraphics.fillRect(door.rect.x, door.rect.y, door.rect.w, door.rect.h);
+        this.doorGraphics.lineStyle(1, 0x3A3530, 0.5);
+        this.doorGraphics.strokeRect(door.rect.x, door.rect.y, door.rect.w, door.rect.h);
+      }
+    }
+  }
+
+  private renderMirrors(): void {
+    this.mirrorGraphics.clear();
+    for (const mirror of this.mirrorSystem.mirrors) {
+      // Silver/chrome rectangle
+      this.mirrorGraphics.save();
+      this.mirrorGraphics.translateCanvas(mirror.x, mirror.y);
+      this.mirrorGraphics.rotateCanvas(mirror.angle);
+      this.mirrorGraphics.fillStyle(0xC0C0C0, 0.8);
+      this.mirrorGraphics.fillRect(-mirror.width / 2, -mirror.height / 2, mirror.width, mirror.height);
+      // Bright specular pixel
+      this.mirrorGraphics.fillStyle(0xFFFFFF, 1);
+      this.mirrorGraphics.fillRect(-1, -1, 2, 2);
+      if (mirror.isPivot) {
+        // Pivot indicator - small circle
+        this.mirrorGraphics.fillStyle(0xE0C040, 0.6);
+        this.mirrorGraphics.fillCircle(0, 0, 4);
+      }
+      this.mirrorGraphics.restore();
+    }
+  }
+
+  private renderSensors(): void {
+    this.sensorGraphics.clear();
+    for (const sensor of this.mirrorSystem.sensors) {
+      const color = sensor.isActive ? 0x1D9E75 : 0x4A4A4A;
+      this.sensorGraphics.fillStyle(color, 0.5);
+      this.sensorGraphics.fillCircle(sensor.x, sensor.y, sensor.radius * 0.5);
+      this.sensorGraphics.lineStyle(1, color, 0.3);
+      this.sensorGraphics.strokeCircle(sensor.x, sensor.y, sensor.radius);
+    }
+  }
+
+  private renderMirrorBeams(): void {
+    if (this.mirrorSystem.beams.length === 0) return;
+    const beamGfx = this.add.graphics();
+    beamGfx.setDepth(150);
+    for (const beam of this.mirrorSystem.beams) {
+      beamGfx.lineStyle(2, 0xFFE4A0, 0.3);
+      beamGfx.beginPath();
+      beamGfx.moveTo(beam.x1, beam.y1);
+      beamGfx.lineTo(beam.x2, beam.y2);
+      beamGfx.strokePath();
+    }
+    // Remove next frame
+    this.time.delayedCall(16, () => beamGfx.destroy());
   }
 
   private renderCollectibles(): void {
     this.collectibleGraphics.clear();
     for (const c of this.collectibles) {
       if (c.collected) continue;
-      // Warm orb glow
       this.collectibleGraphics.fillStyle(0xFFE4A0, 0.3);
       this.collectibleGraphics.fillCircle(c.x, c.y, 12);
       this.collectibleGraphics.fillStyle(0xFFDC80, 0.7);
@@ -237,17 +327,41 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private renderVoids(): void {
+    this.voidGraphics.clear();
+    for (const v of this.voids) {
+      const playerDist = dist(v.x, v.y, this.player.x, this.player.y);
+      // Only visible within light radius
+      if (playerDist > this.player.lightRadius + 20) continue;
+      // Amorphous dark shape - darker than darkness, slightly visible near player
+      const proximity = 1 - Math.min(1, playerDist / (this.player.lightRadius * 0.5));
+      this.voidGraphics.fillStyle(0x020204, 0.3 + proximity * 0.4);
+      this.voidGraphics.fillCircle(v.x, v.y, v.contactRadius);
+      // Subtle ripple edge
+      this.voidGraphics.lineStyle(1, 0x1A1A2E, 0.2 + proximity * 0.3);
+      this.voidGraphics.strokeCircle(v.x + Math.sin(Date.now() / 500) * 2, v.y, v.contactRadius + 3);
+    }
+  }
+
+  private renderShades(): void {
+    this.shadeGraphics.clear();
+    for (const shade of this.shades) {
+      this.shadeGraphics.fillStyle(0x10141A, 0.9);
+      this.shadeGraphics.fillRect(shade.x - shade.width / 2, shade.y - shade.height / 2, shade.width, shade.height);
+      this.shadeGraphics.lineStyle(1, 0x4A6A9E, 0.4);
+      this.shadeGraphics.strokeRect(shade.x - shade.width / 2, shade.y - shade.height / 2, shade.width, shade.height);
+    }
+  }
+
   private renderPlayer(): void {
     this.playerGraphics.clear();
     if (!this.player.alive) return;
-
     const r = this.player.lightRadius;
     const alpha = 0.15 + this.player.brightness * 0.2;
     this.playerGraphics.fillStyle(0xFFB840, alpha * 0.3);
     this.playerGraphics.fillCircle(this.player.x, this.player.y, r * 0.5);
     this.playerGraphics.fillStyle(0xFFDC80, alpha * 0.5);
     this.playerGraphics.fillCircle(this.player.x, this.player.y, r * 0.25);
-
     this.playerGraphics.fillStyle(0xFFE4A0, 1);
     this.playerGraphics.fillCircle(this.player.x, this.player.y, PLAYER_SIZE / 2);
     this.playerGraphics.fillStyle(0xFFFDE0, 1);
@@ -261,13 +375,11 @@ export class GameScene extends Phaser.Scene {
       const trail = this.mothTrails[i];
       trail.push({ x: moth.x, y: moth.y, alpha: 0.6 });
       if (trail.length > 4) trail.shift();
-
       for (const t of trail) {
         this.mothGraphics.fillStyle(0xD0D0D0, t.alpha * 0.3);
         this.mothGraphics.fillCircle(t.x, t.y, MOTH_SIZE / 3);
         t.alpha *= 0.9;
       }
-
       this.mothGraphics.fillStyle(0xE0E0E0, 0.9);
       this.mothGraphics.fillCircle(moth.x, moth.y, MOTH_SIZE / 2);
       this.mothGraphics.fillStyle(0xFFFFFF, 0.7);
@@ -275,39 +387,14 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private renderShades(): void {
-    this.shadeGraphics.clear();
-    for (const shade of this.shades) {
-      // Tall dark silhouette with faint blue outline
-      this.shadeGraphics.fillStyle(0x10141A, 0.9);
-      this.shadeGraphics.fillRect(
-        shade.x - shade.width / 2,
-        shade.y - shade.height / 2,
-        shade.width,
-        shade.height
-      );
-      // Blue outline
-      this.shadeGraphics.lineStyle(1, 0x4A6A9E, 0.4);
-      this.shadeGraphics.strokeRect(
-        shade.x - shade.width / 2,
-        shade.y - shade.height / 2,
-        shade.width,
-        shade.height
-      );
-    }
-  }
-
   private renderHUD(): void {
+    // Brightness arc
     this.brightnessArc.clear();
-    const cx = 30;
-    const cy = GAME_HEIGHT - 30;
-    const arcRadius = 20;
-
+    const cx = 30, cy = GAME_HEIGHT - 30, arcR = 20;
     this.brightnessArc.lineStyle(2, 0x3A3530, 0.5);
     this.brightnessArc.beginPath();
-    this.brightnessArc.arc(cx, cy, arcRadius, Phaser.Math.DegToRad(-210), Phaser.Math.DegToRad(30), false);
+    this.brightnessArc.arc(cx, cy, arcR, Phaser.Math.DegToRad(-210), Phaser.Math.DegToRad(30), false);
     this.brightnessArc.strokePath();
-
     const startAngle = Phaser.Math.DegToRad(-210);
     const endAngle = startAngle + Phaser.Math.DegToRad(240) * this.player.brightness;
     const arcColor = Phaser.Display.Color.GetColor(
@@ -317,22 +404,25 @@ export class GameScene extends Phaser.Scene {
     );
     this.brightnessArc.lineStyle(3, arcColor, 0.9);
     this.brightnessArc.beginPath();
-    this.brightnessArc.arc(cx, cy, arcRadius, startAngle, endAngle, false);
+    this.brightnessArc.arc(cx, cy, arcR, startAngle, endAngle, false);
     this.brightnessArc.strokePath();
 
-    // Collectible counter (if level has collectibles)
+    // Void dots (top-left)
+    this.voidDots.clear();
+    for (let i = 0; i < 3; i++) {
+      const active = i >= this.player.voidContacts;
+      this.voidDots.fillStyle(active ? 0xFFE4A0 : 0x3A3530, active ? 0.7 : 0.3);
+      this.voidDots.fillCircle(20 + i * 14, 20, 4);
+    }
+
+    // Collectible counter
     if (this.collectibles.length > 0) {
       const collected = this.collectibles.filter(c => c.collected).length;
-      const total = this.collectibles.length;
-      const colText = this.add.text(GAME_WIDTH / 2, 12, `${collected}/${total}`, {
-        fontSize: '12px',
-        color: '#6B6560',
-        fontFamily: 'monospace',
+      const txt = this.add.text(GAME_WIDTH / 2, 12, `${collected}/${this.collectibles.length}`, {
+        fontSize: '12px', color: '#6B6560', fontFamily: 'monospace',
       });
-      colText.setOrigin(0.5, 0);
-      colText.setDepth(200);
-      // Remove after rendering (will be recreated next frame)
-      this.time.delayedCall(50, () => colText.destroy());
+      txt.setOrigin(0.5, 0).setDepth(200);
+      this.time.delayedCall(50, () => txt.destroy());
     }
   }
 
@@ -346,10 +436,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private completeLevel(): void {
-    const nextIndex = this.levelIndex + 1;
     this.scene.start('LevelTransitionScene', {
       audioEngine: this.audioEngine,
-      levelIndex: nextIndex,
+      levelIndex: this.levelIndex + 1,
     });
   }
 
@@ -358,7 +447,14 @@ export class GameScene extends Phaser.Scene {
     this.moths = this.levelData.moths.map(m => new Moth(m.x, m.y));
     this.mothTrails = this.moths.map(() => []);
     this.shades = this.levelData.shades.map(s => new Shade(s));
+    this.voids = this.levelData.voids.map(v => new VoidEntity(v.x, v.y));
     this.collectibles = this.levelData.collectibles.map(c => ({ ...c, collected: false }));
+    this.mirrorSystem = new MirrorSystem(
+      [...this.levelData.mirrors],
+      this.levelData.sensors.map(s => ({ ...s })),
+      this.levelData.doors.map(d => ({ ...d, rect: { ...d.rect } })),
+    );
+    this.activeWalls = this.buildActiveWalls();
     this.dead = false;
     this.deathText.setAlpha(0);
     this.restartText.setAlpha(0);

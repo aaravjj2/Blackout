@@ -1,4 +1,5 @@
 import type { Rect } from '../utils/helpers.js';
+import type { Mirror, LightSensor, Door } from '../systems/MirrorSystem.js';
 
 export interface ShadeData {
   x: number;
@@ -20,195 +21,198 @@ export interface LevelData {
   voids: { x: number; y: number }[];
   watcher: { x: number; y: number } | null;
   collectibles: { x: number; y: number }[];
+  mirrors: Mirror[];
+  sensors: LightSensor[];
+  doors: Door[];
 }
 
 // Level 1 — The Corridor
-export const LEVEL_1: LevelData = {
-  id: 1,
-  width: 960,
-  height: 540,
+const LEVEL_1: LevelData = {
+  id: 1, width: 960, height: 540,
   walls: [
-    { x: 0, y: 0, w: 960, h: 150 },
-    { x: 0, y: 390, w: 960, h: 150 },
-    { x: 0, y: 0, w: 50, h: 540 },
-    { x: 880, y: 0, w: 80, h: 220 },
+    { x: 0, y: 0, w: 960, h: 150 }, { x: 0, y: 390, w: 960, h: 150 },
+    { x: 0, y: 0, w: 50, h: 540 }, { x: 880, y: 0, w: 80, h: 220 },
     { x: 880, y: 320, w: 80, h: 220 },
-    { x: 300, y: 150, w: 40, h: 80 },
-    { x: 600, y: 310, w: 40, h: 80 },
+    { x: 300, y: 150, w: 40, h: 80 }, { x: 600, y: 310, w: 40, h: 80 },
   ],
   playerStart: { x: 100, y: 270 },
   exit: { x: 880, y: 220, w: 30, h: 100 },
-  moths: [
-    { x: 400, y: 250 },
-    { x: 650, y: 300 },
-  ],
-  shades: [],
-  voids: [],
-  watcher: null,
-  collectibles: [],
+  moths: [{ x: 400, y: 250 }, { x: 650, y: 300 }],
+  shades: [], voids: [], watcher: null, collectibles: [],
+  mirrors: [], sensors: [], doors: [],
 };
 
-// Level 2 — The Chamber (open room, collect 3 orbs)
-export const LEVEL_2: LevelData = {
-  id: 2,
-  width: 640,
-  height: 640,
+// Level 2 — The Chamber
+const LEVEL_2: LevelData = {
+  id: 2, width: 640, height: 640,
   walls: [
-    { x: 0, y: 0, w: 640, h: 40 },
-    { x: 0, y: 600, w: 640, h: 40 },
-    { x: 0, y: 0, w: 40, h: 640 },
-    { x: 600, y: 0, w: 40, h: 280 },
+    { x: 0, y: 0, w: 640, h: 40 }, { x: 0, y: 600, w: 640, h: 40 },
+    { x: 0, y: 0, w: 40, h: 640 }, { x: 600, y: 0, w: 40, h: 280 },
     { x: 600, y: 360, w: 40, h: 280 },
-    // Internal obstacles
-    { x: 180, y: 180, w: 60, h: 60 },
-    { x: 400, y: 400, w: 60, h: 60 },
+    { x: 180, y: 180, w: 60, h: 60 }, { x: 400, y: 400, w: 60, h: 60 },
     { x: 280, y: 300, w: 80, h: 40 },
   ],
   playerStart: { x: 80, y: 320 },
   exit: { x: 600, y: 280, w: 30, h: 80 },
-  moths: [
-    { x: 200, y: 150 },
-    { x: 450, y: 200 },
-    { x: 350, y: 450 },
-    { x: 150, y: 500 },
-  ],
-  shades: [],
-  voids: [],
-  watcher: null,
-  collectibles: [
-    { x: 150, y: 150 },
-    { x: 480, y: 300 },
-    { x: 300, y: 520 },
-  ],
+  moths: [{ x: 200, y: 150 }, { x: 450, y: 200 }, { x: 350, y: 450 }, { x: 150, y: 500 }],
+  shades: [], voids: [], watcher: null,
+  collectibles: [{ x: 150, y: 150 }, { x: 480, y: 300 }, { x: 300, y: 520 }],
+  mirrors: [], sensors: [], doors: [],
 };
 
-// Level 3 — The Patrol (corridor with chambers, shades introduced)
-export const LEVEL_3: LevelData = {
-  id: 3,
-  width: 960,
-  height: 540,
+// Level 3 — The Patrol
+const LEVEL_3: LevelData = {
+  id: 3, width: 960, height: 540,
   walls: [
-    // Outer walls
-    { x: 0, y: 0, w: 960, h: 40 },
-    { x: 0, y: 500, w: 960, h: 40 },
-    { x: 0, y: 0, w: 40, h: 540 },
-    { x: 920, y: 0, w: 40, h: 540 },
-    // Left chamber divider
-    { x: 300, y: 40, w: 30, h: 180 },
-    { x: 300, y: 320, w: 30, h: 180 },
-    // Right chamber divider
-    { x: 630, y: 40, w: 30, h: 180 },
-    { x: 630, y: 320, w: 30, h: 180 },
-    // Internal obstacles
+    { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
+    { x: 0, y: 0, w: 40, h: 540 }, { x: 920, y: 0, w: 40, h: 540 },
+    { x: 300, y: 40, w: 30, h: 180 }, { x: 300, y: 320, w: 30, h: 180 },
+    { x: 630, y: 40, w: 30, h: 180 }, { x: 630, y: 320, w: 30, h: 180 },
     { x: 500, y: 200, w: 40, h: 140 },
   ],
   playerStart: { x: 80, y: 270 },
   exit: { x: 870, y: 220, w: 30, h: 100 },
-  moths: [
-    { x: 450, y: 150 },
-    { x: 700, y: 400 },
-  ],
+  moths: [{ x: 450, y: 150 }, { x: 700, y: 400 }],
   shades: [
-    {
-      x: 450, y: 270,
-      patrolType: 'linear',
-      patrolPath: [
-        { x: 350, y: 270 },
-        { x: 580, y: 270 },
-      ],
-      speed: 100,
-    },
-    {
-      x: 750, y: 150,
-      patrolType: 'linear',
-      patrolPath: [
-        { x: 750, y: 100 },
-        { x: 750, y: 440 },
-      ],
-      speed: 80,
-    },
+    { x: 450, y: 270, patrolType: 'linear', patrolPath: [{ x: 350, y: 270 }, { x: 580, y: 270 }], speed: 100 },
+    { x: 750, y: 150, patrolType: 'linear', patrolPath: [{ x: 750, y: 100 }, { x: 750, y: 440 }], speed: 80 },
   ],
-  voids: [],
-  watcher: null,
-  collectibles: [],
+  voids: [], watcher: null, collectibles: [],
+  mirrors: [], sensors: [], doors: [],
 };
 
-// Level 4 — The Maze (3x3 grid corridors, shades + moths)
-export const LEVEL_4: LevelData = {
-  id: 4,
-  width: 960,
-  height: 540,
+// Level 4 — The Maze
+const LEVEL_4: LevelData = {
+  id: 4, width: 960, height: 540,
   walls: [
-    // Outer walls
-    { x: 0, y: 0, w: 960, h: 40 },
-    { x: 0, y: 500, w: 960, h: 40 },
-    { x: 0, y: 0, w: 40, h: 540 },
-    { x: 920, y: 0, w: 40, h: 200 },
+    { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
+    { x: 0, y: 0, w: 40, h: 540 }, { x: 920, y: 0, w: 40, h: 200 },
     { x: 920, y: 340, w: 40, h: 200 },
-    // Grid walls creating maze
-    // Row 1 horizontal walls
-    { x: 200, y: 140, w: 200, h: 25 },
-    { x: 520, y: 100, w: 25, h: 100 },
-    // Row 2 horizontal walls
-    { x: 100, y: 280, w: 150, h: 25 },
-    { x: 400, y: 260, w: 200, h: 25 },
+    { x: 200, y: 140, w: 200, h: 25 }, { x: 520, y: 100, w: 25, h: 100 },
+    { x: 100, y: 280, w: 150, h: 25 }, { x: 400, y: 260, w: 200, h: 25 },
     { x: 700, y: 280, w: 150, h: 25 },
-    // Row 3 partial walls
-    { x: 250, y: 400, w: 25, h: 100 },
-    { x: 600, y: 380, w: 200, h: 25 },
-    // Extra obstacles
+    { x: 250, y: 400, w: 25, h: 100 }, { x: 600, y: 380, w: 200, h: 25 },
     { x: 500, y: 140, w: 80, h: 25 },
   ],
   playerStart: { x: 80, y: 80 },
   exit: { x: 920, y: 200, w: 30, h: 140 },
-  moths: [
-    { x: 300, y: 200 },
-    { x: 600, y: 400 },
-    { x: 800, y: 150 },
-  ],
+  moths: [{ x: 300, y: 200 }, { x: 600, y: 400 }, { x: 800, y: 150 }],
   shades: [
-    {
-      x: 300, y: 400,
-      patrolType: 'linear',
-      patrolPath: [
-        { x: 150, y: 400 },
-        { x: 450, y: 400 },
-      ],
-      speed: 90,
-    },
-    {
-      x: 600, y: 200,
-      patrolType: 'linear',
-      patrolPath: [
-        { x: 600, y: 150 },
-        { x: 600, y: 350 },
-      ],
-      speed: 85,
-    },
-    {
-      x: 800, y: 350,
-      patrolType: 'linear',
-      patrolPath: [
-        { x: 700, y: 350 },
-        { x: 850, y: 350 },
-      ],
-      speed: 95,
-    },
-    {
-      x: 150, y: 180,
-      patrolType: 'elliptical',
-      patrolPath: [
-        { x: 150, y: 160 },
-        { x: 200, y: 200 },
-        { x: 150, y: 240 },
-        { x: 100, y: 200 },
-      ],
-      speed: 75,
-    },
+    { x: 300, y: 400, patrolType: 'linear', patrolPath: [{ x: 150, y: 400 }, { x: 450, y: 400 }], speed: 90 },
+    { x: 600, y: 200, patrolType: 'linear', patrolPath: [{ x: 600, y: 150 }, { x: 600, y: 350 }], speed: 85 },
+    { x: 800, y: 350, patrolType: 'linear', patrolPath: [{ x: 700, y: 350 }, { x: 850, y: 350 }], speed: 95 },
+    { x: 150, y: 180, patrolType: 'elliptical', patrolPath: [{ x: 150, y: 160 }, { x: 200, y: 200 }, { x: 150, y: 240 }, { x: 100, y: 200 }], speed: 75 },
   ],
-  voids: [],
-  watcher: null,
-  collectibles: [],
+  voids: [], watcher: null, collectibles: [],
+  mirrors: [], sensors: [], doors: [],
 };
 
-export const ALL_LEVELS: LevelData[] = [LEVEL_1, LEVEL_2, LEVEL_2, LEVEL_3, LEVEL_4];
+// Level 5 — The Mirror Room
+const LEVEL_5: LevelData = {
+  id: 5, width: 960, height: 540,
+  walls: [
+    { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
+    { x: 0, y: 0, w: 40, h: 540 }, { x: 880, y: 0, w: 80, h: 200 },
+    { x: 880, y: 340, w: 80, h: 200 },
+    // Internal obstacles
+    { x: 300, y: 150, w: 80, h: 25 }, { x: 600, y: 350, w: 80, h: 25 },
+  ],
+  playerStart: { x: 80, y: 270 },
+  exit: { x: 880, y: 200, w: 30, h: 140 },
+  moths: [{ x: 250, y: 200 }, { x: 500, y: 300 }, { x: 700, y: 200 }],
+  shades: [], voids: [], watcher: null, collectibles: [],
+  mirrors: [
+    { x: 350, y: 270, angle: Math.PI / 4, isPivot: false, width: 20, height: 6 },
+    { x: 550, y: 200, angle: -Math.PI / 6, isPivot: false, width: 20, height: 6 },
+    { x: 700, y: 350, angle: Math.PI / 3, isPivot: false, width: 20, height: 6 },
+  ],
+  sensors: [
+    { x: 840, y: 270, doorId: 'exit-door', isActive: false, radius: 30 },
+  ],
+  doors: [
+    { id: 'exit-door', rect: { x: 860, y: 200, w: 20, h: 140 }, isOpen: false },
+  ],
+};
+
+// Level 6 — The Reflection Puzzle (pivot mirrors)
+const LEVEL_6: LevelData = {
+  id: 6, width: 960, height: 540,
+  walls: [
+    { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
+    { x: 0, y: 0, w: 40, h: 540 }, { x: 880, y: 0, w: 80, h: 180 },
+    { x: 880, y: 360, w: 80, h: 180 },
+    // Divider between chambers
+    { x: 450, y: 40, w: 30, h: 180 }, { x: 450, y: 320, w: 30, h: 180 },
+    // Internal obstacles
+    { x: 200, y: 250, w: 100, h: 25 }, { x: 650, y: 200, w: 80, h: 25 },
+  ],
+  playerStart: { x: 80, y: 270 },
+  exit: { x: 880, y: 180, w: 30, h: 180 },
+  moths: [{ x: 200, y: 150 }, { x: 350, y: 400 }, { x: 600, y: 300 }, { x: 750, y: 150 }],
+  shades: [
+    { x: 600, y: 400, patrolType: 'linear', patrolPath: [{ x: 500, y: 400 }, { x: 800, y: 400 }], speed: 80 },
+    { x: 300, y: 350, patrolType: 'linear', patrolPath: [{ x: 300, y: 250 }, { x: 300, y: 450 }], speed: 75 },
+  ],
+  voids: [], watcher: null, collectibles: [],
+  mirrors: [
+    { x: 250, y: 270, angle: Math.PI / 4, isPivot: true, width: 20, height: 6 },
+    { x: 600, y: 270, angle: -Math.PI / 3, isPivot: false, width: 20, height: 6 },
+  ],
+  sensors: [
+    { x: 840, y: 270, doorId: 'exit-door', isActive: false, radius: 30 },
+  ],
+  doors: [
+    { id: 'exit-door', rect: { x: 860, y: 180, w: 20, h: 180 }, isOpen: false },
+  ],
+};
+
+// Level 7 — The Drain (voids introduced)
+const LEVEL_7: LevelData = {
+  id: 7, width: 960, height: 540,
+  walls: [
+    { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
+    { x: 0, y: 0, w: 40, h: 540 }, { x: 880, y: 0, w: 80, h: 200 },
+    { x: 880, y: 340, w: 80, h: 200 },
+    // Winding corridor walls
+    { x: 200, y: 40, w: 25, h: 180 },
+    { x: 200, y: 320, w: 25, h: 180 },
+    { x: 450, y: 40, w: 25, h: 220 },
+    { x: 450, y: 360, w: 25, h: 140 },
+    { x: 650, y: 140, w: 25, h: 220 },
+    { x: 650, y: 440, w: 25, h: 60 },
+  ],
+  playerStart: { x: 80, y: 270 },
+  exit: { x: 880, y: 200, w: 30, h: 140 },
+  moths: [{ x: 300, y: 150 }, { x: 500, y: 400 }, { x: 750, y: 250 }],
+  shades: [], watcher: null, collectibles: [],
+  voids: [{ x: 320, y: 270 }, { x: 550, y: 200 }, { x: 750, y: 350 }],
+  mirrors: [], sensors: [], doors: [],
+};
+
+// Level 8 — The Degraded Run (multiple voids + moths + shade)
+const LEVEL_8: LevelData = {
+  id: 8, width: 960, height: 540,
+  walls: [
+    { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
+    { x: 0, y: 0, w: 40, h: 540 }, { x: 880, y: 0, w: 80, h: 160 },
+    { x: 880, y: 240, w: 80, h: 60 }, { x: 880, y: 380, w: 80, h: 160 },
+    // Internal walls creating multiple paths
+    { x: 200, y: 150, w: 25, h: 200 },
+    { x: 400, y: 40, w: 25, h: 200 },
+    { x: 400, y: 340, w: 25, h: 160 },
+    { x: 600, y: 100, w: 25, h: 150 },
+    { x: 600, y: 350, w: 25, h: 150 },
+    { x: 750, y: 200, w: 25, h: 140 },
+  ],
+  playerStart: { x: 80, y: 270 },
+  exit: { x: 880, y: 300, w: 30, h: 80 },
+  moths: [{ x: 150, y: 150 }, { x: 300, y: 400 }, { x: 500, y: 250 }, { x: 700, y: 400 }],
+  shades: [
+    { x: 500, y: 300, patrolType: 'linear', patrolPath: [{ x: 450, y: 300 }, { x: 580, y: 300 }], speed: 85 },
+  ],
+  voids: [{ x: 300, y: 200 }, { x: 500, y: 450 }, { x: 700, y: 150 }, { x: 800, y: 350 }],
+  watcher: null, collectibles: [],
+  mirrors: [], sensors: [], doors: [],
+};
+
+export const ALL_LEVELS: LevelData[] = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8];
