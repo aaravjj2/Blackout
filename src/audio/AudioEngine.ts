@@ -73,6 +73,12 @@ export class AudioEngine {
     osc.stop(this.ctx.currentTime + 0.5);
   }
 
+  fadeToSilence(duration: number): void {
+    if (!this.ctx || !this.playerGain || !this.ambientGain) return;
+    this.playerGain.gain.setTargetAtTime(0, this.ctx.currentTime, duration / 3);
+    this.ambientGain.gain.setTargetAtTime(0, this.ctx.currentTime, duration / 3);
+  }
+
   resume(): void {
     if (this.ctx?.state === 'suspended') {
       this.ctx.resume();

@@ -3,6 +3,7 @@ import { Player } from '../entities/Player.js';
 import { Moth } from '../entities/Moth.js';
 import { Shade } from '../entities/Shade.js';
 import { VoidEntity } from '../entities/VoidEntity.js';
+import { Watcher } from '../entities/Watcher.js';
 import { MirrorSystem } from '../systems/MirrorSystem.js';
 import { LightRenderer } from '../systems/LightRenderer.js';
 import { AudioEngine } from '../audio/AudioEngine.js';
@@ -19,6 +20,7 @@ export class GameScene extends Phaser.Scene {
   private moths: Moth[] = [];
   private shades: Shade[] = [];
   private voids: VoidEntity[] = [];
+  private watcher: Watcher | null = null;
   private mirrorSystem!: MirrorSystem;
   private lightRenderer!: LightRenderer;
   private audioEngine!: AudioEngine;
@@ -94,6 +96,7 @@ export class GameScene extends Phaser.Scene {
     this.mothTrails = this.moths.map(() => []);
     this.shades = this.levelData.shades.map(s => new Shade(s));
     this.voids = this.levelData.voids.map(v => new VoidEntity(v.x, v.y));
+    this.watcher = this.levelData.watcher ? new Watcher(this.levelData.watcher.x, this.levelData.watcher.y) : null;
 
     // Collectibles
     this.collectibles = this.levelData.collectibles.map(c => ({ ...c, collected: false }));
@@ -165,6 +168,14 @@ export class GameScene extends Phaser.Scene {
     // Update voids
     for (const v of this.voids) v.update(dt, this.player.x, this.player.y, this.activeWalls);
 
+    // Update watcher
+    if (this.watcher) {
+      this.watcher.update(dt, this.player.x, this.player.y, this.player.lightRadius, this.activeWalls);
+      if (this.watcher.checkPlayerCollision(this.player.x, this.player.y, PLAYER_SIZE / 2)) {
+        this.killPlayer(); return;
+      }
+    }
+
     // Update mirror system
     this.mirrorSystem.update(this.player.x, this.player.y, this.player.brightness, this.activeWalls);
     this.activeWalls = this.buildActiveWalls();
@@ -225,6 +236,7 @@ export class GameScene extends Phaser.Scene {
     this.renderSensors();
     this.renderCollectibles();
     this.renderVoids();
+    this.renderWatcher();
     this.renderShades();
     this.renderPlayer();
     this.renderMoths();
@@ -343,6 +355,29 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private renderWatcher(): void {
+    if (!this.watcher) return;
+    const w = this.watcher;
+    // Cold-blue glow (rendered via separate circle before darkness)
+    this.shadeGraphics.fillStyle(0x8AB4E8, 0.08);
+    this.shadeGraphics.fillCircle(w.x, w.y, w.glowRadius);
+    this.shadeGraphics.fillStyle(0x8AB4E8, 0.12);
+    this.shadeGraphics.fillCircle(w.x, w.y, w.glowRadius * 0.5);
+    // Watcher body - large vaguely humanoid
+    const pulseAlpha = w.isAggro ? 0.7 + Math.sin(Date.now() / 200) * 0.3 : 0.5;
+    this.shadeGraphics.fillStyle(0x1A2040, pulseAlpha);
+    this.shadeGraphics.fillRect(w.x - w.size / 2, w.y - w.size / 2, w.size, w.size);
+    // Blue outline
+    this.shadeGraphics.lineStyle(2, 0x8AB4E8, 0.5);
+    this.shadeGraphics.strokeRect(w.x - w.size / 2, w.y - w.size / 2, w.size, w.size);
+    // Eye glow when aggro
+    if (w.isAggro) {
+      this.shadeGraphics.fillStyle(0x8AB4E8, 0.8);
+      this.shadeGraphics.fillCircle(w.x - 8, w.y - 6, 4);
+      this.shadeGraphics.fillCircle(w.x + 8, w.y - 6, 4);
+    }
+  }
+
   private renderShades(): void {
     this.shadeGraphics.clear();
     for (const shade of this.shades) {
@@ -436,10 +471,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   private completeLevel(): void {
-    this.scene.start('LevelTransitionScene', {
-      audioEngine: this.audioEngine,
-      levelIndex: this.levelIndex + 1,
-    });
+    const nextIndex = this.levelIndex + 1;
+    if (nextIndex >= ALL_LEVELS.length) {
+      // Game complete - go to end scene
+      this.scene.start('EndScene', { audioEngine: this.audioEngine });
+    } else {
+      this.scene.start('LevelTransitionScene', {
+        audioEngine: this.audioEngine,
+        levelIndex: nextIndex,
+      });
+    }
   }
 
   private restartLevel(): void {
@@ -448,6 +489,7 @@ export class GameScene extends Phaser.Scene {
     this.mothTrails = this.moths.map(() => []);
     this.shades = this.levelData.shades.map(s => new Shade(s));
     this.voids = this.levelData.voids.map(v => new VoidEntity(v.x, v.y));
+    this.watcher = this.levelData.watcher ? new Watcher(this.levelData.watcher.x, this.levelData.watcher.y) : null;
     this.collectibles = this.levelData.collectibles.map(c => ({ ...c, collected: false }));
     this.mirrorSystem = new MirrorSystem(
       [...this.levelData.mirrors],

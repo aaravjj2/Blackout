@@ -215,4 +215,72 @@ const LEVEL_8: LevelData = {
   mirrors: [], sensors: [], doors: [],
 };
 
-export const ALL_LEVELS: LevelData[] = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8];
+// Level 9 — The Watcher
+const LEVEL_9: LevelData = {
+  id: 9, width: 960, height: 640,
+  walls: [
+    { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 600, w: 960, h: 40 },
+    { x: 0, y: 0, w: 40, h: 640 }, { x: 880, y: 0, w: 80, h: 250 },
+    { x: 880, y: 390, w: 80, h: 250 },
+    // Scattered pillar obstacles (for hiding from Watcher)
+    { x: 200, y: 180, w: 60, h: 60 },
+    { x: 400, y: 350, w: 60, h: 60 },
+    { x: 600, y: 150, w: 60, h: 60 },
+    { x: 700, y: 450, w: 60, h: 60 },
+    { x: 300, y: 500, w: 60, h: 60 },
+    { x: 550, y: 520, w: 60, h: 60 },
+  ],
+  playerStart: { x: 80, y: 80 },
+  exit: { x: 880, y: 250, w: 30, h: 140 },
+  moths: [{ x: 300, y: 250 }, { x: 600, y: 400 }, { x: 750, y: 200 }],
+  shades: [], watcher: { x: 480, y: 320 },
+  voids: [{ x: 350, y: 450 }, { x: 650, y: 300 }],
+  collectibles: [],
+  mirrors: [], sensors: [], doors: [],
+};
+
+// Level 10 — The Extinguishing (final level, everything combined)
+const LEVEL_10: LevelData = {
+  id: 10, width: 1280, height: 640,
+  walls: [
+    { x: 0, y: 0, w: 1280, h: 40 }, { x: 0, y: 600, w: 1280, h: 40 },
+    { x: 0, y: 0, w: 40, h: 640 },
+    // Exit area (the dark room)
+    { x: 1200, y: 0, w: 40, h: 260 },
+    { x: 1200, y: 380, w: 40, h: 260 },
+    // Chamber dividers
+    { x: 350, y: 40, w: 25, h: 200 }, { x: 350, y: 360, w: 25, h: 240 },
+    { x: 700, y: 40, w: 25, h: 160 }, { x: 700, y: 320, w: 25, h: 280 },
+    { x: 1000, y: 40, w: 25, h: 200 }, { x: 1000, y: 400, w: 25, h: 200 },
+    // Pillars and obstacles
+    { x: 200, y: 350, w: 50, h: 50 },
+    { x: 500, y: 200, w: 50, h: 50 },
+    { x: 500, y: 450, w: 50, h: 50 },
+    { x: 850, y: 300, w: 50, h: 50 },
+    { x: 1100, y: 150, w: 50, h: 50 },
+    { x: 1100, y: 450, w: 50, h: 50 },
+  ],
+  playerStart: { x: 80, y: 320 },
+  exit: { x: 1200, y: 260, w: 40, h: 120 },
+  moths: [
+    { x: 200, y: 200 }, { x: 400, y: 400 }, { x: 600, y: 150 },
+    { x: 800, y: 450 }, { x: 900, y: 200 }, { x: 1050, y: 350 },
+    { x: 300, y: 500 }, { x: 750, y: 300 },
+  ],
+  shades: [
+    { x: 500, y: 300, patrolType: 'linear', patrolPath: [{ x: 450, y: 300 }, { x: 650, y: 300 }], speed: 80 },
+    { x: 800, y: 200, patrolType: 'linear', patrolPath: [{ x: 800, y: 100 }, { x: 800, y: 500 }], speed: 75 },
+    { x: 1100, y: 350, patrolType: 'linear', patrolPath: [{ x: 1050, y: 350 }, { x: 1150, y: 350 }], speed: 85 },
+  ],
+  watcher: { x: 600, y: 320 },
+  voids: [{ x: 250, y: 400 }, { x: 550, y: 150 }, { x: 900, y: 500 }, { x: 1050, y: 200 }],
+  collectibles: [],
+  mirrors: [
+    { x: 400, y: 150, angle: Math.PI / 4, isPivot: false, width: 20, height: 6 },
+    { x: 900, y: 400, angle: -Math.PI / 3, isPivot: false, width: 20, height: 6 },
+  ],
+  sensors: [],
+  doors: [],
+};
+
+export const ALL_LEVELS: LevelData[] = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10];
