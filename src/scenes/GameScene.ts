@@ -61,6 +61,10 @@ export class GameScene extends Phaser.Scene {
   private deathTimer = 0;
   private spaceKey!: Phaser.Input.Keyboard.Key;
 
+  // Level complete flash
+  private levelCompleteFlash = 0;
+  private flashOverlay!: Phaser.GameObjects.Graphics;
+
   // Moth trails
   private mothTrails: { x: number; y: number; alpha: number }[][] = [];
 
@@ -176,6 +180,10 @@ export class GameScene extends Phaser.Scene {
 
     // Mobile touch controls
     this.setupTouchControls();
+
+    // Flash overlay for level complete
+    this.flashOverlay = this.add.graphics();
+    this.flashOverlay.setDepth(150);
   }
 
   update(_time: number, delta: number): void {
@@ -187,6 +195,11 @@ export class GameScene extends Phaser.Scene {
       if (this.deathTimer > 0.8) this.restartText.setAlpha(Math.min(1, (this.deathTimer - 0.8) / 0.5));
       if (this.spaceKey.isDown && this.deathTimer > 0.5) this.restartLevel();
       return;
+    }
+
+    // Decay level complete flash
+    if (this.levelCompleteFlash > 0) {
+      this.levelCompleteFlash = Math.max(0, this.levelCompleteFlash - dt * 3);
     }
 
     // Update player
@@ -328,6 +341,14 @@ export class GameScene extends Phaser.Scene {
       this.moths,
     );
     this.renderMirrorBeams();
+
+    // Level complete flash overlay
+    this.flashOverlay.clear();
+    if (this.levelCompleteFlash > 0) {
+      this.flashOverlay.fillStyle(0xFFE8C0, this.levelCompleteFlash * 0.3);
+      this.flashOverlay.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    }
+
     this.renderHUD();
 
     // Render particles on top
@@ -529,23 +550,36 @@ export class GameScene extends Phaser.Scene {
   private renderExit(): void {
     this.exitGraphics.clear();
     const ex = this.levelData.exit;
-    // Pulsing glow
+    const cx = ex.x + ex.w / 2;
+    const cy = ex.y + ex.h / 2;
     const pulse = 0.6 + Math.sin(this.gameTime * 2) * 0.2;
-    const glowExpand = 8 + Math.sin(this.gameTime * 1.5) * 4;
+    const breathe = Math.sin(this.gameTime * 1.5) * 4;
 
-    // Outer glow
-    this.exitGraphics.fillStyle(0x1D9E75, 0.08 * pulse);
-    this.exitGraphics.fillRect(
-      ex.x - glowExpand, ex.y - glowExpand,
-      ex.w + glowExpand * 2, ex.h + glowExpand * 2
-    );
-    // Main door
-    this.exitGraphics.fillStyle(0x1D9E75, 0.5 * pulse);
-    this.exitGraphics.fillRect(ex.x, ex.y, ex.w, ex.h);
-    // Bright edge
-    this.exitGraphics.fillStyle(0x2DE095, 0.3 * pulse);
-    this.exitGraphics.fillRect(ex.x, ex.y, ex.w, 2);
-    this.exitGraphics.fillRect(ex.x, ex.y + ex.h - 2, ex.w, 2);
+    // Outer aura
+    this.exitGraphics.fillStyle(0x1D9E75, 0.04 * pulse);
+    this.exitGraphics.fillCircle(cx, cy, 40 + breathe);
+
+    // Mid glow ring
+    this.exitGraphics.fillStyle(0x1D9E75, 0.1 * pulse);
+    this.exitGraphics.fillCircle(cx, cy, 25 + breathe * 0.5);
+
+    // Inner glow
+    this.exitGraphics.fillStyle(0x2DE095, 0.2 * pulse);
+    this.exitGraphics.fillCircle(cx, cy, 15 + breathe * 0.3);
+
+    // Core bright spot
+    this.exitGraphics.fillStyle(0x40FFB8, 0.4 * pulse);
+    this.exitGraphics.fillCircle(cx, cy, 8);
+
+    // Orbiting particles (2 small dots circling the portal)
+    for (let i = 0; i < 3; i++) {
+      const angle = this.gameTime * (1.5 + i * 0.7) + i * (Math.PI * 2 / 3);
+      const orbitR = 20 + breathe * 0.5;
+      const px = cx + Math.cos(angle) * orbitR;
+      const py = cy + Math.sin(angle) * orbitR;
+      this.exitGraphics.fillStyle(0x40FFB8, 0.5 + Math.sin(this.gameTime * 3 + i) * 0.3);
+      this.exitGraphics.fillCircle(px, py, 2);
+    }
   }
 
   private renderHUD(): void {
@@ -655,8 +689,23 @@ export class GameScene extends Phaser.Scene {
   }
 
   private completeLevel(): void {
+    // Celebration particles (warm burst from player position)
+    this.particles.emit(this.player.x, this.player.y, 15, {
+      color: 0x40FFB8, speed: 180, life: 0.6, size: 4,
+    });
+    this.particles.emit(this.player.x, this.player.y, 10, {
+      color: 0xFFDC80, speed: 120, life: 0.4, size: 3,
+    });
+    // Brief screen flash
+    this.shakeAmount = 0;
+    this.shakeDuration = 0;
+    this.levelCompleteFlash = 1.0;
+
     this.audioEngine.playLevelComplete();
-    const nextIndex = this.levelIndex + 1;
+
+    // Delay scene transition to show particles
+    this.time.delayedCall(400, () => {
+      const nextIndex = this.levelIndex + 1;
     if (nextIndex >= ALL_LEVELS.length) {
       // Game complete - go to end scene
       this.scene.start('EndScene', { audioEngine: this.audioEngine });
@@ -666,6 +715,7 @@ export class GameScene extends Phaser.Scene {
         levelIndex: nextIndex,
       });
     }
+    });
   }
 
   private restartLevel(): void {
