@@ -4,7 +4,9 @@ import { AudioEngine } from '../audio/AudioEngine.js';
 
 export class MainMenuScene extends Phaser.Scene {
   private glowGraphics!: Phaser.GameObjects.Graphics;
+  private emberGraphics!: Phaser.GameObjects.Graphics;
   private pulseTime = 0;
+  private menuEmbers: { x: number; y: number; vy: number; vx: number; alpha: number; size: number }[] = [];
 
   constructor() {
     super({ key: 'MainMenuScene' });
@@ -64,11 +66,42 @@ export class MainMenuScene extends Phaser.Scene {
 
     // Pulse animation for the glow
     this.pulseTime = 0;
+
+    // Menu embers
+    this.emberGraphics = this.add.graphics();
+    for (let i = 0; i < 12; i++) {
+      this.menuEmbers.push({
+        x: GAME_WIDTH / 2 + (Math.random() - 0.5) * 200,
+        y: GAME_HEIGHT / 2 + (Math.random() - 0.5) * 100,
+        vx: (Math.random() - 0.5) * 6,
+        vy: -(4 + Math.random() * 10),
+        alpha: Math.random() * 0.2 + 0.05,
+        size: Math.random() * 1.2 + 0.4,
+      });
+    }
   }
 
   update(_time: number, delta: number): void {
-    this.pulseTime += delta / 1000;
+    const dt = delta / 1000;
+    this.pulseTime += dt;
     this.drawGlow();
+
+    // Update menu embers
+    this.emberGraphics.clear();
+    for (const e of this.menuEmbers) {
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.alpha -= dt * 0.02;
+      if (e.alpha <= 0 || e.y < GAME_HEIGHT / 2 - 100) {
+        e.x = GAME_WIDTH / 2 + (Math.random() - 0.5) * 200;
+        e.y = GAME_HEIGHT / 2 + 50;
+        e.vx = (Math.random() - 0.5) * 6;
+        e.vy = -(4 + Math.random() * 10);
+        e.alpha = Math.random() * 0.2 + 0.05;
+      }
+      this.emberGraphics.fillStyle(0xFFE0A0, e.alpha);
+      this.emberGraphics.fillCircle(e.x, e.y, e.size);
+    }
   }
 
   private drawGlow(): void {
