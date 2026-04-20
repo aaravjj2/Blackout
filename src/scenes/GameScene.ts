@@ -65,8 +65,15 @@ export class GameScene extends Phaser.Scene {
   private levelCompleteFlash = 0;
   private flashOverlay!: Phaser.GameObjects.Graphics;
 
+  // Death animation
+  private deathFade = 0;
+
   // Moth trails
   private mothTrails: { x: number; y: number; alpha: number }[][] = [];
+
+  // Ambient particles (floating embers in the darkness)
+  private ambientParticles: { x: number; y: number; vx: number; vy: number; alpha: number; size: number; life: number }[] = [];
+  private ambientGraphics!: Phaser.GameObjects.Graphics;
 
   // Level data reference
   private get levelData() { return ALL_LEVELS[this.levelIndex] ?? ALL_LEVELS[0]; }
@@ -184,6 +191,22 @@ export class GameScene extends Phaser.Scene {
     // Flash overlay for level complete
     this.flashOverlay = this.add.graphics();
     this.flashOverlay.setDepth(150);
+
+    // Ambient floating particles (embers in darkness)
+    this.ambientGraphics = this.add.graphics();
+    this.ambientGraphics.setDepth(99); // Just below darkness layer
+    this.ambientParticles = [];
+    for (let i = 0; i < 20; i++) {
+      this.ambientParticles.push({
+        x: Math.random() * GAME_WIDTH,
+        y: Math.random() * GAME_HEIGHT,
+        vx: (Math.random() - 0.5) * 8,
+        vy: (Math.random() - 0.5) * 6 - 3, // slight upward drift
+        alpha: Math.random() * 0.3 + 0.05,
+        size: Math.random() * 1.5 + 0.5,
+        life: Math.random() * 5 + 2,
+      });
+    }
   }
 
   update(_time: number, delta: number): void {
@@ -191,9 +214,21 @@ export class GameScene extends Phaser.Scene {
 
     if (this.dead) {
       this.deathTimer += dt;
+      this.deathFade = Math.max(0, this.deathFade - dt * 2.5);
       this.deathText.setAlpha(Math.min(1, this.deathTimer / 0.3));
       if (this.deathTimer > 0.8) this.restartText.setAlpha(Math.min(1, (this.deathTimer - 0.8) / 0.5));
       if (this.spaceKey.isDown && this.deathTimer > 0.5) this.restartLevel();
+      // Still render the fading player during death
+      this.playerGraphics.clear();
+      if (this.deathFade > 0) {
+        const r = this.player.lightRadius * this.deathFade;
+        this.playerGraphics.fillStyle(0xFFB840, this.deathFade * 0.15);
+        this.playerGraphics.fillCircle(this.player.x, this.player.y, r * 0.5);
+        this.playerGraphics.fillStyle(0xFFE4A0, this.deathFade);
+        this.playerGraphics.fillCircle(this.player.x, this.player.y, PLAYER_SIZE / 2 * this.deathFade);
+      }
+      this.particles.update(dt);
+      this.particles.render(this.particleGraphics);
       return;
     }
 
@@ -310,6 +345,23 @@ export class GameScene extends Phaser.Scene {
     // Update particles
     this.particles.update(dt);
     this.gameTime += dt;
+
+    // Update ambient particles
+    for (const p of this.ambientParticles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0 || p.x < -10 || p.x > GAME_WIDTH + 10 || p.y < -10 || p.y > GAME_HEIGHT + 10) {
+        // Respawn
+        p.x = Math.random() * GAME_WIDTH;
+        p.y = Math.random() * GAME_HEIGHT;
+        p.vx = (Math.random() - 0.5) * 8;
+        p.vy = (Math.random() - 0.5) * 6 - 3;
+        p.alpha = Math.random() * 0.3 + 0.05;
+        p.size = Math.random() * 1.5 + 0.5;
+        p.life = Math.random() * 5 + 2;
+      }
+    }
     this.renderExit();
 
     // Screen shake
@@ -334,6 +386,15 @@ export class GameScene extends Phaser.Scene {
     this.renderShades();
     this.renderPlayer();
     this.renderMoths();
+
+    // Ambient particles (rendered below darkness)
+    this.ambientGraphics.clear();
+    for (const p of this.ambientParticles) {
+      const fade = Math.min(1, p.life / 1.0);
+      this.ambientGraphics.fillStyle(0xFFE0A0, p.alpha * fade);
+      this.ambientGraphics.fillCircle(p.x, p.y, p.size);
+    }
+
     this.lightRenderer.render(
       this.player,
       this.watcher?.x,
@@ -673,6 +734,7 @@ export class GameScene extends Phaser.Scene {
 
   private killPlayer(): void {
     // Death particles (warm burst)
+    this.deathFade = 1.0;
     this.particles.emit(this.player.x, this.player.y, 10, {
       color: 0xFFDC80, speed: 200, life: 0.5, size: 4,
     });
@@ -734,6 +796,7 @@ export class GameScene extends Phaser.Scene {
     this.activeWalls = this.buildActiveWalls();
     this.particles.clear();
     this.dead = false;
+    this.deathFade = 0;
     this.deathText.setAlpha(0);
     this.restartText.setAlpha(0);
   }
