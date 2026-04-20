@@ -453,10 +453,16 @@ export class GameScene extends Phaser.Scene {
   private renderShades(): void {
     this.shadeGraphics.clear();
     for (const shade of this.shades) {
-      this.shadeGraphics.fillStyle(0x10141A, 0.9);
-      this.shadeGraphics.fillRect(shade.x - shade.width / 2, shade.y - shade.height / 2, shade.width, shade.height);
-      this.shadeGraphics.lineStyle(1, 0x4A6A9E, 0.4);
-      this.shadeGraphics.strokeRect(shade.x - shade.width / 2, shade.y - shade.height / 2, shade.width, shade.height);
+      const hw = shade.width / 2, hh = shade.height / 2;
+      // Faint blue aura (visible in light radius)
+      this.shadeGraphics.fillStyle(0x2A3A5E, 0.15);
+      this.shadeGraphics.fillRect(shade.x - hw - 2, shade.y - hh - 2, shade.width + 4, shade.height + 4);
+      // Dark body
+      this.shadeGraphics.fillStyle(0x10141A, 0.95);
+      this.shadeGraphics.fillRect(shade.x - hw, shade.y - hh, shade.width, shade.height);
+      // Brighter blue outline for visibility
+      this.shadeGraphics.lineStyle(1, 0x6A8ABE, 0.6);
+      this.shadeGraphics.strokeRect(shade.x - hw, shade.y - hh, shade.width, shade.height);
     }
   }
 
