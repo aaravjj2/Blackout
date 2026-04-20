@@ -76,6 +76,9 @@ export class GameScene extends Phaser.Scene {
   private ambientParticles: { x: number; y: number; vx: number; vy: number; alpha: number; size: number; life: number }[] = [];
   private ambientGraphics!: Phaser.GameObjects.Graphics;
 
+  // Player trail
+  private playerTrail: { x: number; y: number; alpha: number }[] = [];
+
   // Level data reference
   private get levelData() { return ALL_LEVELS[this.levelIndex] ?? ALL_LEVELS[0]; }
 
@@ -313,7 +316,13 @@ export class GameScene extends Phaser.Scene {
 
     // Check collectibles
     for (const c of this.collectibles) {
-      if (!c.collected && dist(this.player.x, this.player.y, c.x, c.y) < 15) c.collected = true;
+      if (!c.collected && dist(this.player.x, this.player.y, c.x, c.y) < 15) {
+        c.collected = true;
+        // Collect feedback particles
+        this.particles.emit(c.x, c.y, 6, {
+          color: 0xFFE4A0, speed: 80, life: 0.3, size: 3,
+        });
+      }
     }
 
     // Check exit (only if door is open or no doors)
@@ -403,6 +412,17 @@ export class GameScene extends Phaser.Scene {
     this.renderVoids();
     this.renderWatcher();
     this.renderShades();
+
+    // Player trail
+    if (this.player.alive) {
+      this.playerTrail.push({ x: this.player.x, y: this.player.y, alpha: 0.4 });
+      if (this.playerTrail.length > 6) this.playerTrail.shift();
+    }
+    for (const t of this.playerTrail) {
+      t.alpha *= 0.92;
+    }
+    this.playerTrail = this.playerTrail.filter(t => t.alpha > 0.02);
+
     this.renderPlayer();
     this.renderMoths();
 
@@ -522,12 +542,15 @@ export class GameScene extends Phaser.Scene {
     this.collectibleGraphics.clear();
     for (const c of this.collectibles) {
       if (c.collected) continue;
-      this.collectibleGraphics.fillStyle(0xFFE4A0, 0.3);
-      this.collectibleGraphics.fillCircle(c.x, c.y, 12);
-      this.collectibleGraphics.fillStyle(0xFFDC80, 0.7);
-      this.collectibleGraphics.fillCircle(c.x, c.y, 6);
+      const pulse = 0.7 + Math.sin(this.gameTime * 3 + c.x * 0.1) * 0.3;
+      this.collectibleGraphics.fillStyle(0xFFE4A0, 0.15 * pulse);
+      this.collectibleGraphics.fillCircle(c.x, c.y, 14);
+      this.collectibleGraphics.fillStyle(0xFFE4A0, 0.3 * pulse);
+      this.collectibleGraphics.fillCircle(c.x, c.y, 10);
+      this.collectibleGraphics.fillStyle(0xFFDC80, 0.7 * pulse);
+      this.collectibleGraphics.fillCircle(c.x, c.y, 5);
       this.collectibleGraphics.fillStyle(0xFFFDE0, 1);
-      this.collectibleGraphics.fillCircle(c.x, c.y, 3);
+      this.collectibleGraphics.fillCircle(c.x, c.y, 2);
     }
   }
 
@@ -625,21 +648,33 @@ export class GameScene extends Phaser.Scene {
     this.shadeGraphics.clear();
     for (const shade of this.shades) {
       const hw = shade.width / 2, hh = shade.height / 2;
+      const pulse = 0.8 + Math.sin(this.gameTime * 2 + shade.x * 0.05) * 0.2;
       // Faint blue aura (visible in light radius)
-      this.shadeGraphics.fillStyle(0x2A3A5E, 0.15);
-      this.shadeGraphics.fillRect(shade.x - hw - 2, shade.y - hh - 2, shade.width + 4, shade.height + 4);
+      this.shadeGraphics.fillStyle(0x2A3A5E, 0.12 * pulse);
+      this.shadeGraphics.fillRect(shade.x - hw - 4, shade.y - hh - 4, shade.width + 8, shade.height + 8);
       // Dark body
       this.shadeGraphics.fillStyle(0x10141A, 0.95);
       this.shadeGraphics.fillRect(shade.x - hw, shade.y - hh, shade.width, shade.height);
       // Brighter blue outline for visibility
-      this.shadeGraphics.lineStyle(1, 0x6A8ABE, 0.6);
+      this.shadeGraphics.lineStyle(1, 0x6A8ABE, 0.5 * pulse);
       this.shadeGraphics.strokeRect(shade.x - hw, shade.y - hh, shade.width, shade.height);
+      // Two dim "eye" dots
+      this.shadeGraphics.fillStyle(0x6A8ABE, 0.3 * pulse);
+      this.shadeGraphics.fillCircle(shade.x - 4, shade.y - 2, 2);
+      this.shadeGraphics.fillCircle(shade.x + 4, shade.y - 2, 2);
     }
   }
 
   private renderPlayer(): void {
     this.playerGraphics.clear();
     if (!this.player.alive) return;
+
+    // Trail
+    for (const t of this.playerTrail) {
+      this.playerGraphics.fillStyle(0xFFE4A0, t.alpha * 0.3);
+      this.playerGraphics.fillCircle(t.x, t.y, PLAYER_SIZE / 3);
+    }
+
     const r = this.player.lightRadius;
     const alpha = 0.15 + this.player.brightness * 0.2;
     this.playerGraphics.fillStyle(0xFFB840, alpha * 0.3);
@@ -850,6 +885,7 @@ export class GameScene extends Phaser.Scene {
     );
     this.activeWalls = this.buildActiveWalls();
     this.particles.clear();
+    this.playerTrail = [];
     this.dead = false;
     this.deathFade = 0;
     this.deathText.setAlpha(0);
