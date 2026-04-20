@@ -11,6 +11,7 @@ export interface ShadeData {
 
 export interface LevelData {
   id: number;
+  name: string;
   width: number;
   height: number;
   walls: Rect[];
@@ -28,7 +29,7 @@ export interface LevelData {
 
 // Level 1 — The Awakening (teaches brightness ↔ moths)
 const LEVEL_1: LevelData = {
-  id: 1, width: 960, height: 540,
+  id: 1, name: 'The Awakening', width: 960, height: 540,
   walls: [
     // Outer boundary
     { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
@@ -67,7 +68,7 @@ const LEVEL_1: LevelData = {
 
 // Level 2 — The Chamber
 const LEVEL_2: LevelData = {
-  id: 2, width: 640, height: 640,
+  id: 2, name: 'The Chamber', width: 640, height: 640,
   walls: [
     { x: 0, y: 0, w: 640, h: 40 }, { x: 0, y: 600, w: 640, h: 40 },
     { x: 0, y: 0, w: 40, h: 640 }, { x: 600, y: 0, w: 40, h: 280 },
@@ -85,7 +86,7 @@ const LEVEL_2: LevelData = {
 
 // Level 3 — The Patrol
 const LEVEL_3: LevelData = {
-  id: 3, width: 960, height: 540,
+  id: 3, name: 'The Patrol', width: 960, height: 540,
   walls: [
     { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
     { x: 0, y: 0, w: 40, h: 540 }, { x: 920, y: 0, w: 40, h: 540 },
@@ -106,7 +107,7 @@ const LEVEL_3: LevelData = {
 
 // Level 4 — The Maze
 const LEVEL_4: LevelData = {
-  id: 4, width: 960, height: 540,
+  id: 4, name: 'The Maze', width: 960, height: 540,
   walls: [
     { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
     { x: 0, y: 0, w: 40, h: 540 }, { x: 920, y: 0, w: 40, h: 200 },
@@ -132,7 +133,7 @@ const LEVEL_4: LevelData = {
 
 // Level 5 — The Mirror Room
 const LEVEL_5: LevelData = {
-  id: 5, width: 960, height: 540,
+  id: 5, name: 'The Mirror Room', width: 960, height: 540,
   walls: [
     { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
     { x: 0, y: 0, w: 40, h: 540 }, { x: 880, y: 0, w: 80, h: 200 },
@@ -159,7 +160,7 @@ const LEVEL_5: LevelData = {
 
 // Level 6 — The Reflection Puzzle (pivot mirrors)
 const LEVEL_6: LevelData = {
-  id: 6, width: 960, height: 540,
+  id: 6, name: 'The Reflection', width: 960, height: 540,
   walls: [
     { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
     { x: 0, y: 0, w: 40, h: 540 }, { x: 880, y: 0, w: 80, h: 180 },
@@ -191,7 +192,7 @@ const LEVEL_6: LevelData = {
 
 // Level 7 — The Drain (voids introduced)
 const LEVEL_7: LevelData = {
-  id: 7, width: 960, height: 540,
+  id: 7, name: 'The Drain', width: 960, height: 540,
   walls: [
     { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
     { x: 0, y: 0, w: 40, h: 540 }, { x: 880, y: 0, w: 80, h: 200 },
@@ -214,7 +215,7 @@ const LEVEL_7: LevelData = {
 
 // Level 8 — The Degraded Run (multiple voids + moths + shade)
 const LEVEL_8: LevelData = {
-  id: 8, width: 960, height: 540,
+  id: 8, name: 'The Degraded', width: 960, height: 540,
   walls: [
     { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
     { x: 0, y: 0, w: 40, h: 540 }, { x: 880, y: 0, w: 80, h: 160 },
@@ -240,7 +241,7 @@ const LEVEL_8: LevelData = {
 
 // Level 9 — The Watcher
 const LEVEL_9: LevelData = {
-  id: 9, width: 960, height: 640,
+  id: 9, name: 'The Watcher', width: 960, height: 640,
   walls: [
     { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 600, w: 960, h: 40 },
     { x: 0, y: 0, w: 40, h: 640 }, { x: 880, y: 0, w: 80, h: 250 },
@@ -264,7 +265,7 @@ const LEVEL_9: LevelData = {
 
 // Level 10 — The Extinguishing (final level, everything combined)
 const LEVEL_10: LevelData = {
-  id: 10, width: 1280, height: 640,
+  id: 10, name: 'The Extinguishing', width: 1280, height: 640,
   walls: [
     { x: 0, y: 0, w: 1280, h: 40 }, { x: 0, y: 600, w: 1280, h: 40 },
     { x: 0, y: 0, w: 40, h: 640 },

@@ -518,17 +518,37 @@ export class GameScene extends Phaser.Scene {
 
   private renderVoids(): void {
     this.voidGraphics.clear();
-    for (const v of this.voids) {
+    for (let vi = 0; vi < this.voids.length; vi++) {
+      const v = this.voids[vi];
       const playerDist = dist(v.x, v.y, this.player.x, this.player.y);
       // Only visible within light radius
       if (playerDist > this.player.lightRadius + 20) continue;
-      // Amorphous dark shape - darker than darkness, slightly visible near player
       const proximity = 1 - Math.min(1, playerDist / (this.player.lightRadius * 0.5));
+      const t = this.gameTime;
+
+      // Outer pulse ring
+      const pulseR = v.contactRadius + 6 + Math.sin(t * 2 + vi) * 4;
+      this.voidGraphics.lineStyle(1, 0x1A1A3E, 0.15 + proximity * 0.15);
+      this.voidGraphics.strokeCircle(v.x, v.y, pulseR);
+
+      // Inner core — darker than darkness
       this.voidGraphics.fillStyle(0x020204, 0.3 + proximity * 0.4);
       this.voidGraphics.fillCircle(v.x, v.y, v.contactRadius);
-      // Subtle ripple edge
-      this.voidGraphics.lineStyle(1, 0x1A1A2E, 0.2 + proximity * 0.3);
-      this.voidGraphics.strokeCircle(v.x + Math.sin(Date.now() / 500) * 2, v.y, v.contactRadius + 3);
+
+      // Concentric ring
+      this.voidGraphics.lineStyle(1, 0x1A1A2E, 0.15 + proximity * 0.2);
+      this.voidGraphics.strokeCircle(v.x, v.y, v.contactRadius * 0.6 + Math.sin(t * 3 + vi * 2) * 2);
+
+      // Spiral distortion ring
+      const spiralAngle = t * 1.5 + vi * 1.5;
+      for (let i = 0; i < 3; i++) {
+        const a = spiralAngle + i * (Math.PI * 2 / 3);
+        const sr = v.contactRadius + 2;
+        const sx = v.x + Math.cos(a) * sr;
+        const sy = v.y + Math.sin(a) * sr;
+        this.voidGraphics.fillStyle(0x0A0A1E, 0.2 + proximity * 0.2);
+        this.voidGraphics.fillCircle(sx, sy, 3);
+      }
     }
   }
 
