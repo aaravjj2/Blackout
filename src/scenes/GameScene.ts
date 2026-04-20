@@ -45,6 +45,7 @@ export class GameScene extends Phaser.Scene {
   private voidGraphics!: Phaser.GameObjects.Graphics;
   private collectibleGraphics!: Phaser.GameObjects.Graphics;
   private mirrorGraphics!: Phaser.GameObjects.Graphics;
+  private beamGraphics!: Phaser.GameObjects.Graphics;
   private sensorGraphics!: Phaser.GameObjects.Graphics;
   private doorGraphics!: Phaser.GameObjects.Graphics;
 
@@ -92,22 +93,22 @@ export class GameScene extends Phaser.Scene {
     this.walls = [...this.levelData.walls];
     this.activeWalls = this.buildActiveWalls();
 
-    // Floor with subtle grid
+    // Floor with subtle grid (covers full level area)
     const floor = this.add.graphics();
     floor.fillStyle(COLOR_FLOOR, 1);
-    floor.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    floor.fillRect(0, 0, this.levelData.width, this.levelData.height);
     // Subtle grid lines for spatial reference
     floor.lineStyle(1, 0x141210, 0.3);
-    for (let gx = 0; gx < GAME_WIDTH; gx += 48) {
+    for (let gx = 0; gx < this.levelData.width; gx += 48) {
       floor.beginPath();
       floor.moveTo(gx, 0);
-      floor.lineTo(gx, GAME_HEIGHT);
+      floor.lineTo(gx, this.levelData.height);
       floor.strokePath();
     }
-    for (let gy = 0; gy < GAME_HEIGHT; gy += 48) {
+    for (let gy = 0; gy < this.levelData.height; gy += 48) {
       floor.beginPath();
       floor.moveTo(0, gy);
-      floor.lineTo(GAME_WIDTH, gy);
+      floor.lineTo(this.levelData.width, gy);
       floor.strokePath();
     }
 
@@ -147,6 +148,8 @@ export class GameScene extends Phaser.Scene {
     this.voidGraphics = this.add.graphics();
     this.collectibleGraphics = this.add.graphics();
     this.mirrorGraphics = this.add.graphics();
+    this.beamGraphics = this.add.graphics();
+    this.beamGraphics.setDepth(150);
     this.sensorGraphics = this.add.graphics();
     this.doorGraphics = this.add.graphics();
 
@@ -504,18 +507,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   private renderMirrorBeams(): void {
+    this.beamGraphics.clear();
     if (this.mirrorSystem.beams.length === 0) return;
-    const beamGfx = this.add.graphics();
-    beamGfx.setDepth(150);
     for (const beam of this.mirrorSystem.beams) {
-      beamGfx.lineStyle(2, 0xFFE4A0, 0.3);
-      beamGfx.beginPath();
-      beamGfx.moveTo(beam.x1, beam.y1);
-      beamGfx.lineTo(beam.x2, beam.y2);
-      beamGfx.strokePath();
+      this.beamGraphics.lineStyle(2, 0xFFE4A0, 0.3);
+      this.beamGraphics.beginPath();
+      this.beamGraphics.moveTo(beam.x1, beam.y1);
+      this.beamGraphics.lineTo(beam.x2, beam.y2);
+      this.beamGraphics.strokePath();
     }
-    // Remove next frame
-    this.time.delayedCall(16, () => beamGfx.destroy());
   }
 
   private renderCollectibles(): void {
