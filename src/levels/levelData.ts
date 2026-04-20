@@ -26,18 +26,41 @@ export interface LevelData {
   doors: Door[];
 }
 
-// Level 1 — The Corridor
+// Level 1 — The Awakening (teaches brightness ↔ moths)
 const LEVEL_1: LevelData = {
   id: 1, width: 960, height: 540,
   walls: [
-    { x: 0, y: 0, w: 960, h: 150 }, { x: 0, y: 390, w: 960, h: 150 },
-    { x: 0, y: 0, w: 50, h: 540 }, { x: 880, y: 0, w: 80, h: 220 },
-    { x: 880, y: 320, w: 80, h: 220 },
-    { x: 300, y: 150, w: 40, h: 80 }, { x: 600, y: 310, w: 40, h: 80 },
+    // Outer boundary
+    { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
+    { x: 0, y: 0, w: 40, h: 540 },
+    // Exit wall with gap
+    { x: 880, y: 0, w: 80, h: 180 }, { x: 880, y: 340, w: 80, h: 200 },
+    // Starting alcove wall (gives player a safe space to learn movement)
+    { x: 40, y: 200, w: 120, h: 20 },
+    // First turn — forces player toward moth cluster
+    { x: 240, y: 40, w: 20, h: 180 },
+    // Mid-corridor wall — creates two paths, moths patrol between them
+    { x: 380, y: 280, w: 20, h: 220 },
+    // Second obstacle — moths cluster near here
+    { x: 520, y: 40, w: 20, h: 200 },
+    // Final gauntlet wall — player must squeeze past moths
+    { x: 660, y: 300, w: 20, h: 200 },
+    // Cover near exit (player can dim and hide)
+    { x: 760, y: 40, w: 20, h: 120 },
   ],
-  playerStart: { x: 100, y: 270 },
-  exit: { x: 880, y: 220, w: 30, h: 100 },
-  moths: [{ x: 400, y: 250 }, { x: 650, y: 300 }],
+  playerStart: { x: 100, y: 120 },
+  exit: { x: 880, y: 180, w: 30, h: 160 },
+  // 5 moths: staggered placement creates teaching moments
+  // Moth 1: visible from start, teaches "light attracts"
+  // Moth 2-3: mid-level, teaches "dim to sneak past"
+  // Moth 4-5: near exit, final gauntlet
+  moths: [
+    { x: 200, y: 300 },   // Early — visible, approachable
+    { x: 350, y: 180 },   // Mid — patrols between walls
+    { x: 500, y: 350 },   // Mid — opposite side
+    { x: 700, y: 200 },   // Late — guards final stretch
+    { x: 780, y: 380 },   // Exit guard
+  ],
   shades: [], voids: [], watcher: null, collectibles: [],
   mirrors: [], sensors: [], doors: [],
 };

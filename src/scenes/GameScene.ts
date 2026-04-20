@@ -41,6 +41,7 @@ export class GameScene extends Phaser.Scene {
   private playerGraphics!: Phaser.GameObjects.Graphics;
   private mothGraphics!: Phaser.GameObjects.Graphics;
   private shadeGraphics!: Phaser.GameObjects.Graphics;
+  private watcherGraphics!: Phaser.GameObjects.Graphics;
   private voidGraphics!: Phaser.GameObjects.Graphics;
   private collectibleGraphics!: Phaser.GameObjects.Graphics;
   private mirrorGraphics!: Phaser.GameObjects.Graphics;
@@ -80,10 +81,24 @@ export class GameScene extends Phaser.Scene {
     this.walls = [...this.levelData.walls];
     this.activeWalls = this.buildActiveWalls();
 
-    // Floor
+    // Floor with subtle grid
     const floor = this.add.graphics();
     floor.fillStyle(COLOR_FLOOR, 1);
     floor.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    // Subtle grid lines for spatial reference
+    floor.lineStyle(1, 0x141210, 0.3);
+    for (let gx = 0; gx < GAME_WIDTH; gx += 48) {
+      floor.beginPath();
+      floor.moveTo(gx, 0);
+      floor.lineTo(gx, GAME_HEIGHT);
+      floor.strokePath();
+    }
+    for (let gy = 0; gy < GAME_HEIGHT; gy += 48) {
+      floor.beginPath();
+      floor.moveTo(0, gy);
+      floor.lineTo(GAME_WIDTH, gy);
+      floor.strokePath();
+    }
 
     // Walls
     this.wallGraphics = this.add.graphics();
@@ -117,6 +132,7 @@ export class GameScene extends Phaser.Scene {
     this.playerGraphics = this.add.graphics();
     this.mothGraphics = this.add.graphics();
     this.shadeGraphics = this.add.graphics();
+    this.watcherGraphics = this.add.graphics();
     this.voidGraphics = this.add.graphics();
     this.collectibleGraphics = this.add.graphics();
     this.mirrorGraphics = this.add.graphics();
@@ -309,6 +325,7 @@ export class GameScene extends Phaser.Scene {
       this.player,
       this.watcher?.x,
       this.watcher?.y,
+      this.moths,
     );
     this.renderMirrorBeams();
     this.renderHUD();
@@ -428,25 +445,26 @@ export class GameScene extends Phaser.Scene {
   }
 
   private renderWatcher(): void {
+    this.watcherGraphics.clear();
     if (!this.watcher) return;
     const w = this.watcher;
     // Cold-blue glow (rendered via separate circle before darkness)
-    this.shadeGraphics.fillStyle(0x8AB4E8, 0.08);
-    this.shadeGraphics.fillCircle(w.x, w.y, w.glowRadius);
-    this.shadeGraphics.fillStyle(0x8AB4E8, 0.12);
-    this.shadeGraphics.fillCircle(w.x, w.y, w.glowRadius * 0.5);
+    this.watcherGraphics.fillStyle(0x8AB4E8, 0.08);
+    this.watcherGraphics.fillCircle(w.x, w.y, w.glowRadius);
+    this.watcherGraphics.fillStyle(0x8AB4E8, 0.12);
+    this.watcherGraphics.fillCircle(w.x, w.y, w.glowRadius * 0.5);
     // Watcher body - large vaguely humanoid
     const pulseAlpha = w.isAggro ? 0.7 + Math.sin(Date.now() / 200) * 0.3 : 0.5;
-    this.shadeGraphics.fillStyle(0x1A2040, pulseAlpha);
-    this.shadeGraphics.fillRect(w.x - w.size / 2, w.y - w.size / 2, w.size, w.size);
+    this.watcherGraphics.fillStyle(0x1A2040, pulseAlpha);
+    this.watcherGraphics.fillRect(w.x - w.size / 2, w.y - w.size / 2, w.size, w.size);
     // Blue outline
-    this.shadeGraphics.lineStyle(2, 0x8AB4E8, 0.5);
-    this.shadeGraphics.strokeRect(w.x - w.size / 2, w.y - w.size / 2, w.size, w.size);
+    this.watcherGraphics.lineStyle(2, 0x8AB4E8, 0.5);
+    this.watcherGraphics.strokeRect(w.x - w.size / 2, w.y - w.size / 2, w.size, w.size);
     // Eye glow when aggro
     if (w.isAggro) {
-      this.shadeGraphics.fillStyle(0x8AB4E8, 0.8);
-      this.shadeGraphics.fillCircle(w.x - 8, w.y - 6, 4);
-      this.shadeGraphics.fillCircle(w.x + 8, w.y - 6, 4);
+      this.watcherGraphics.fillStyle(0x8AB4E8, 0.8);
+      this.watcherGraphics.fillCircle(w.x - 8, w.y - 6, 4);
+      this.watcherGraphics.fillCircle(w.x + 8, w.y - 6, 4);
     }
   }
 
@@ -493,10 +511,18 @@ export class GameScene extends Phaser.Scene {
         this.mothGraphics.fillCircle(t.x, t.y, MOTH_SIZE / 3);
         t.alpha *= 0.9;
       }
+      // Flutter animation — size oscillates
+      const flutter = Math.sin(this.gameTime * 12 + i * 2) * 0.15;
+      const size = MOTH_SIZE / 2 * (1 + flutter);
+      // Outer glow
+      this.mothGraphics.fillStyle(0xFFE8C0, 0.15);
+      this.mothGraphics.fillCircle(moth.x, moth.y, size + 3);
+      // Body
       this.mothGraphics.fillStyle(0xE0E0E0, 0.9);
-      this.mothGraphics.fillCircle(moth.x, moth.y, MOTH_SIZE / 2);
+      this.mothGraphics.fillCircle(moth.x, moth.y, size);
+      // Core
       this.mothGraphics.fillStyle(0xFFFFFF, 0.7);
-      this.mothGraphics.fillCircle(moth.x, moth.y, MOTH_SIZE / 4);
+      this.mothGraphics.fillCircle(moth.x, moth.y, size * 0.4);
     }
   }
 

@@ -27,7 +27,7 @@ export class LightRenderer {
     this.renderTexture.setDepth(100);
   }
 
-  render(player: Player, watcherX?: number, watcherY?: number): void {
+  render(player: Player, watcherX?: number, watcherY?: number, moths?: { x: number; y: number }[]): void {
     const ctx = this.darknessCtx;
     const radius = player.lightRadius;
 
@@ -66,6 +66,38 @@ export class LightRenderer {
     ctx.beginPath();
     ctx.arc(player.x, player.y, radius, 0, Math.PI * 2);
     ctx.fill();
+
+    // Step 3a: Moth glow — tiny warm light around each moth
+    if (moths && moths.length > 0) {
+      ctx.globalCompositeOperation = 'destination-out';
+      for (const moth of moths) {
+        const mothGrad = ctx.createRadialGradient(
+          moth.x, moth.y, 0,
+          moth.x, moth.y, 25
+        );
+        mothGrad.addColorStop(0, 'rgba(220, 215, 200, 0.4)');
+        mothGrad.addColorStop(0.5, 'rgba(200, 195, 180, 0.15)');
+        mothGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = mothGrad;
+        ctx.beginPath();
+        ctx.arc(moth.x, moth.y, 25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Warm tint for moth glow
+      ctx.globalCompositeOperation = 'source-atop';
+      for (const moth of moths) {
+        const mothWarm = ctx.createRadialGradient(
+          moth.x, moth.y, 0,
+          moth.x, moth.y, 20
+        );
+        mothWarm.addColorStop(0, 'rgba(230, 220, 190, 0.04)');
+        mothWarm.addColorStop(1, 'rgba(200, 190, 170, 0)');
+        ctx.fillStyle = mothWarm;
+        ctx.beginPath();
+        ctx.arc(moth.x, moth.y, 20, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     // Step 3b: Watcher cold-blue glow (separate light source)
     if (watcherX !== undefined && watcherY !== undefined) {
