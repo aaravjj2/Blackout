@@ -75,14 +75,18 @@ export class AudioEngine {
   }
 
   updateBrightness(brightness: number): void {
-    if (!this.ctx || !this.playerOsc || !this.playerGain) return;
+    if (!this.ctx || !this.playerOsc || !this.playerGain || !this.playerFilter) return;
 
-    // Frequency ramps with brightness: 180Hz → 840Hz
-    const freq = 180 + brightness * 660;
+    // Frequency ramps with brightness: 120Hz → 1200Hz (wider range for more drama)
+    const freq = 120 + brightness * 1080;
     this.playerOsc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.05);
 
+    // Filter opens wider at high brightness (more harmonics come through)
+    const filterFreq = 400 + brightness * 3000;
+    this.playerFilter.frequency.setTargetAtTime(filterFreq, this.ctx.currentTime, 0.1);
+
     // Gain: silent when snuffed, clearly audible at brilliant
-    const gain = brightness < 0.05 ? 0 : 0.04 + brightness * 0.22;
+    const gain = brightness < 0.05 ? 0 : 0.03 + brightness * 0.25;
     this.playerGain.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.05);
   }
 
@@ -105,13 +109,14 @@ export class AudioEngine {
     }
   }
 
-  updateWatcher(watcherState: string, dt: number): void {
+  updateWatcher(watcherState: string, dt: number, playerDist: number = 500): void {
     if (!this.ctx) return;
 
     if (watcherState === 'pursuing') {
       this.watcherThudTimer += dt;
-      // Thud every 1.2 seconds when moving
-      if (this.watcherThudTimer >= 1.2) {
+      // Thud speed scales with distance — closer = faster heartbeat
+      const thudInterval = 0.4 + Math.min(1, playerDist / 500) * 1.0;
+      if (this.watcherThudTimer >= thudInterval) {
         this.watcherThudTimer = 0;
         this.playWatcherThud();
       }

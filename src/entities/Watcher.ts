@@ -121,4 +121,8 @@ export class Watcher {
   get isAggro(): boolean {
     return this.state === 'pursuing';
   }
+
+  get scanAngle(): number {
+    return this.patrolAngle;
+  }
 }

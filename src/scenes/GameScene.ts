@@ -339,7 +339,8 @@ export class GameScene extends Phaser.Scene {
 
     // Watcher audio
     if (this.watcher) {
-      this.audioEngine.updateWatcher(this.watcher.state, dt);
+      const watcherDist = dist(this.watcher.x, this.watcher.y, this.player.x, this.player.y);
+      this.audioEngine.updateWatcher(this.watcher.state, dt, watcherDist);
     }
 
     // Update particles
@@ -407,6 +408,11 @@ export class GameScene extends Phaser.Scene {
     this.flashOverlay.clear();
     if (this.levelCompleteFlash > 0) {
       this.flashOverlay.fillStyle(0xFFE8C0, this.levelCompleteFlash * 0.3);
+      this.flashOverlay.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    }
+    // Cold blue tint when Watcher is aggro
+    if (this.watcher?.isAggro) {
+      this.flashOverlay.fillStyle(0x8AB4E8, 0.04);
       this.flashOverlay.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     }
 
@@ -535,6 +541,31 @@ export class GameScene extends Phaser.Scene {
     this.watcherGraphics.fillCircle(w.x, w.y, w.glowRadius);
     this.watcherGraphics.fillStyle(0x8AB4E8, 0.12);
     this.watcherGraphics.fillCircle(w.x, w.y, w.glowRadius * 0.5);
+
+    // Scan beam — faint cone showing where the Watcher is looking
+    const beamLen = w.isAggro ? 200 : 120;
+    const beamWidth = w.isAggro ? 0.4 : 0.25;
+    const angle = w.scanAngle;
+    const steps = 6;
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 1) / steps;
+      const r = beamLen * t;
+      const alpha = (1 - t) * (w.isAggro ? 0.08 : 0.04);
+      this.watcherGraphics.fillStyle(0x8AB4E8, alpha);
+      this.watcherGraphics.beginPath();
+      this.watcherGraphics.moveTo(w.x, w.y);
+      this.watcherGraphics.lineTo(
+        w.x + Math.cos(angle - beamWidth) * r,
+        w.y + Math.sin(angle - beamWidth) * r
+      );
+      this.watcherGraphics.lineTo(
+        w.x + Math.cos(angle + beamWidth) * r,
+        w.y + Math.sin(angle + beamWidth) * r
+      );
+      this.watcherGraphics.closePath();
+      this.watcherGraphics.fillPath();
+    }
+
     // Watcher body - large vaguely humanoid
     const pulseAlpha = w.isAggro ? 0.7 + Math.sin(Date.now() / 200) * 0.3 : 0.5;
     this.watcherGraphics.fillStyle(0x1A2040, pulseAlpha);
@@ -547,6 +578,11 @@ export class GameScene extends Phaser.Scene {
       this.watcherGraphics.fillStyle(0x8AB4E8, 0.8);
       this.watcherGraphics.fillCircle(w.x - 8, w.y - 6, 4);
       this.watcherGraphics.fillCircle(w.x + 8, w.y - 6, 4);
+    } else {
+      // Dim eyes when idle
+      this.watcherGraphics.fillStyle(0x8AB4E8, 0.3);
+      this.watcherGraphics.fillCircle(w.x - 8, w.y - 6, 3);
+      this.watcherGraphics.fillCircle(w.x + 8, w.y - 6, 3);
     }
   }
 
