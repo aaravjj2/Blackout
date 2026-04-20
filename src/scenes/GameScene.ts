@@ -7,6 +7,7 @@ import { Watcher } from '../entities/Watcher.js';
 import { MirrorSystem } from '../systems/MirrorSystem.js';
 import { LightRenderer } from '../systems/LightRenderer.js';
 import { AudioEngine } from '../audio/AudioEngine.js';
+import { ParticleSystem } from '../systems/Particles.js';
 import { ALL_LEVELS } from '../levels/levelData.js';
 import {
   GAME_WIDTH, GAME_HEIGHT,
@@ -28,6 +29,10 @@ export class GameScene extends Phaser.Scene {
   private activeWalls: Rect[] = [];
   private levelIndex = 0;
   private collectibles: { x: number; y: number; collected: boolean }[] = [];
+  private particles!: ParticleSystem;
+  private particleGraphics!: Phaser.GameObjects.Graphics;
+  private shakeAmount = 0;
+  private shakeDuration = 0;
 
   // Graphics
   private wallGraphics!: Phaser.GameObjects.Graphics;
@@ -143,6 +148,14 @@ export class GameScene extends Phaser.Scene {
     this.restartText.setOrigin(0.5).setAlpha(0).setDepth(300);
 
     this.spaceKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+
+    // Particles
+    this.particles = new ParticleSystem();
+    this.particleGraphics = this.add.graphics();
+    this.particleGraphics.setDepth(250);
+
+    // Mobile touch controls
+    this.setupTouchControls();
   }
 
   update(_time: number, delta: number): void {
@@ -196,13 +209,19 @@ export class GameScene extends Phaser.Scene {
         if (this.player.voidContacts < 3) {
           this.player.voidContacts++;
           this.player.maxBrightness = Math.max(0.1, 1.0 - this.player.voidContacts * 0.3);
-          // Push void away slightly to prevent repeated triggers
+          // Void contact particles (dark particles pulled inward)
+          this.particles.emit(v.x, v.y, 5, {
+            color: 0x1A1A2E, speed: 100, life: 0.3, size: 3, inward: true,
+          });
+          // Lighter screen shake
+          this.shakeAmount = 2;
+          this.shakeDuration = 0.15;
+          // Push void away
           v.x += (v.x - this.player.x) * 0.5;
           v.y += (v.y - this.player.y) * 0.5;
-          this.audioEngine.playDeath(); // reuse death sound for now
+          this.audioEngine.playDeath();
         }
         if (this.player.voidContacts >= 3) {
-          // 3 void contacts = effectively dead (snuffed only)
           this.killPlayer();
           return;
         }
@@ -230,6 +249,21 @@ export class GameScene extends Phaser.Scene {
     // Audio
     this.audioEngine.updateBrightness(this.player.brightness);
 
+    // Update particles
+    this.particles.update(dt);
+
+    // Screen shake
+    if (this.shakeDuration > 0) {
+      this.shakeDuration -= dt;
+      const intensity = this.shakeAmount * (this.shakeDuration / 0.3);
+      this.cameras.main.setScroll(
+        (Math.random() - 0.5) * intensity * 2,
+        (Math.random() - 0.5) * intensity * 2
+      );
+    } else {
+      this.cameras.main.setScroll(0, 0);
+    }
+
     // Render everything
     this.renderDoors();
     this.renderMirrors();
@@ -243,6 +277,9 @@ export class GameScene extends Phaser.Scene {
     this.lightRenderer.render(this.player);
     this.renderMirrorBeams();
     this.renderHUD();
+
+    // Render particles on top
+    this.particles.render(this.particleGraphics);
   }
 
   private buildActiveWalls(): Rect[] {
@@ -461,7 +498,67 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private setupTouchControls(): void {
+    let touchHoldTimer = 0;
+    let lastTapTime = 0;
+    let isHolding = false;
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      touchStartX = pointer.x;
+      touchStartY = pointer.y;
+      const now = Date.now();
+
+      // Double tap detection for brighten
+      if (now - lastTapTime < 300) {
+        this.player.targetBrightness = 1.0;
+        setTimeout(() => { this.player.targetBrightness = 0.6; }, 500);
+      }
+      lastTapTime = now;
+
+      isHolding = true;
+      touchHoldTimer = 0;
+    });
+
+    this.input.on('pointerup', () => {
+      isHolding = false;
+      touchHoldTimer = 0;
+      this.player.targetBrightness = 0.6;
+    });
+
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (!isHolding || !pointer.isDown) return;
+
+      // Calculate movement direction from touch drag
+      const dx = pointer.x - touchStartX;
+      const dy = pointer.y - touchStartY;
+      const deadZone = 10;
+
+      if (Math.abs(dx) > deadZone || Math.abs(dy) > deadZone) {
+        // Simulate WASD based on drag direction
+        const keys = this.input.keyboard!;
+        // Reset all movement keys
+        keys.emit(Phaser.Input.Keyboard.Events.ANY_KEY_UP, 'W');
+      }
+
+      // Hold = dim after 0.3s
+      touchHoldTimer += 0.016;
+      if (touchHoldTimer > 0.3) {
+        this.player.targetBrightness = 0.1;
+      }
+    });
+  }
+
   private killPlayer(): void {
+    // Death particles (warm burst)
+    this.particles.emit(this.player.x, this.player.y, 10, {
+      color: 0xFFDC80, speed: 200, life: 0.5, size: 4,
+    });
+    // Screen shake
+    this.shakeAmount = 4;
+    this.shakeDuration = 0.3;
+
     this.player.die();
     this.dead = true;
     this.deathTimer = 0;
@@ -497,6 +594,7 @@ export class GameScene extends Phaser.Scene {
       this.levelData.doors.map(d => ({ ...d, rect: { ...d.rect } })),
     );
     this.activeWalls = this.buildActiveWalls();
+    this.particles.clear();
     this.dead = false;
     this.deathText.setAlpha(0);
     this.restartText.setAlpha(0);
