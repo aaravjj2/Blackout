@@ -374,7 +374,22 @@ export class GameScene extends Phaser.Scene {
         (Math.random() - 0.5) * intensity * 2
       );
     } else {
-      this.cameras.main.setScroll(0, 0);
+      // Camera follow for levels larger than viewport
+      const maxScrollX = Math.max(0, this.levelData.width - GAME_WIDTH);
+      const maxScrollY = Math.max(0, this.levelData.height - GAME_HEIGHT);
+      if (maxScrollX > 0 || maxScrollY > 0) {
+        const targetX = Math.max(0, Math.min(maxScrollX, this.player.x - GAME_WIDTH / 2));
+        const targetY = Math.max(0, Math.min(maxScrollY, this.player.y - GAME_HEIGHT / 2));
+        const curScroll = this.cameras.main.getScroll(targetX, targetY);
+        // Smooth follow
+        const lerp = 1 - Math.pow(0.001, dt);
+        this.cameras.main.setScroll(
+          this.cameras.main.scrollX + (curScroll.x - this.cameras.main.scrollX) * lerp,
+          this.cameras.main.scrollY + (curScroll.y - this.cameras.main.scrollY) * lerp,
+        );
+      } else {
+        this.cameras.main.setScroll(0, 0);
+      }
     }
 
     // Render everything
@@ -740,12 +755,8 @@ export class GameScene extends Phaser.Scene {
     let touchHoldTimer = 0;
     let lastTapTime = 0;
     let isHolding = false;
-    let touchStartX = 0;
-    let touchStartY = 0;
 
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      touchStartX = pointer.x;
-      touchStartY = pointer.y;
+    this.input.on('pointerdown', (_pointer: Phaser.Input.Pointer) => {
       const now = Date.now();
 
       // Double tap detection for brighten
@@ -765,25 +776,13 @@ export class GameScene extends Phaser.Scene {
       this.player.targetBrightness = 0.6;
     });
 
-    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!isHolding || !pointer.isDown) return;
-
-      // Calculate movement direction from touch drag
-      const dx = pointer.x - touchStartX;
-      const dy = pointer.y - touchStartY;
-      const deadZone = 10;
-
-      if (Math.abs(dx) > deadZone || Math.abs(dy) > deadZone) {
-        // Simulate WASD based on drag direction
-        const keys = this.input.keyboard!;
-        // Reset all movement keys
-        keys.emit(Phaser.Input.Keyboard.Events.ANY_KEY_UP, 'W');
-      }
-
-      // Hold = dim after 0.3s
-      touchHoldTimer += 0.016;
-      if (touchHoldTimer > 0.3) {
-        this.player.targetBrightness = 0.1;
+    // Update hold timer in the game loop instead of in pointermove
+    this.events.on('update', () => {
+      if (isHolding) {
+        touchHoldTimer += 0.016;
+        if (touchHoldTimer > 0.3) {
+          this.player.targetBrightness = 0.1;
+        }
       }
     });
   }
