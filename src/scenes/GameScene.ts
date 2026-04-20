@@ -153,34 +153,34 @@ export class GameScene extends Phaser.Scene {
     // Light renderer
     this.lightRenderer = new LightRenderer(this);
 
-    // HUD
+    // HUD (fixed to screen — scroll factor 0)
     this.brightnessArc = this.add.graphics();
-    this.brightnessArc.setDepth(200);
+    this.brightnessArc.setDepth(200).setScrollFactor(0);
     this.voidDots = this.add.graphics();
-    this.voidDots.setDepth(200);
-    this.levelText = this.add.text(GAME_WIDTH - 40, 12, `${this.levelData.id}`, {
-      fontSize: '12px', color: '#6B6560', fontFamily: 'monospace',
+    this.voidDots.setDepth(200).setScrollFactor(0);
+    this.levelText = this.add.text(GAME_WIDTH - 40, 12, `${this.levelData.id} ${this.levelData.name}`, {
+      fontSize: '11px', color: '#6B6560', fontFamily: 'monospace',
     });
-    this.levelText.setDepth(200);
+    this.levelText.setDepth(200).setScrollFactor(0);
     this.collectibleText = this.add.text(GAME_WIDTH / 2, 12, '', {
       fontSize: '12px', color: '#6B6560', fontFamily: 'monospace',
     });
-    this.collectibleText.setOrigin(0.5, 0).setDepth(200);
+    this.collectibleText.setOrigin(0.5, 0).setDepth(200).setScrollFactor(0);
 
-    // Death text
+    // Death text (fixed to screen)
     this.deathText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, 'extinguished.', {
       fontSize: '20px', color: '#F5F0E8', fontFamily: 'monospace',
     });
-    this.deathText.setOrigin(0.5).setAlpha(0).setDepth(300);
+    this.deathText.setOrigin(0.5).setAlpha(0).setDepth(300).setScrollFactor(0);
 
     this.restartText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 20, '[space] to rekindle', {
       fontSize: '14px', color: '#6B6560', fontFamily: 'monospace',
     });
-    this.restartText.setOrigin(0.5).setAlpha(0).setDepth(300);
+    this.restartText.setOrigin(0.5).setAlpha(0).setDepth(300).setScrollFactor(0);
 
     this.spaceKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
 
-    // Particles
+    // Particles (in world space — they should scroll with the camera)
     this.particles = new ParticleSystem();
     this.particleGraphics = this.add.graphics();
     this.particleGraphics.setDepth(250);
@@ -188,9 +188,9 @@ export class GameScene extends Phaser.Scene {
     // Mobile touch controls
     this.setupTouchControls();
 
-    // Flash overlay for level complete
+    // Flash overlay for level complete (fixed to screen)
     this.flashOverlay = this.add.graphics();
-    this.flashOverlay.setDepth(150);
+    this.flashOverlay.setDepth(150).setScrollFactor(0);
 
     // Ambient floating particles (embers in darkness)
     this.ambientGraphics = this.add.graphics();
