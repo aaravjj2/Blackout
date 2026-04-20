@@ -27,7 +27,7 @@ export class LightRenderer {
     this.renderTexture.setDepth(100);
   }
 
-  render(player: Player): void {
+  render(player: Player, watcherX?: number, watcherY?: number): void {
     const ctx = this.darknessCtx;
     const radius = player.lightRadius;
 
@@ -66,6 +66,35 @@ export class LightRenderer {
     ctx.beginPath();
     ctx.arc(player.x, player.y, radius, 0, Math.PI * 2);
     ctx.fill();
+
+    // Step 3b: Watcher cold-blue glow (separate light source)
+    if (watcherX !== undefined && watcherY !== undefined) {
+      ctx.globalCompositeOperation = 'destination-out';
+      const watcherGrad = ctx.createRadialGradient(
+        watcherX, watcherY, 0,
+        watcherX, watcherY, 120
+      );
+      watcherGrad.addColorStop(0, 'rgba(138, 180, 232, 0.8)');
+      watcherGrad.addColorStop(0.4, 'rgba(100, 150, 220, 0.5)');
+      watcherGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = watcherGrad;
+      ctx.beginPath();
+      ctx.arc(watcherX, watcherY, 120, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cold tint back
+      ctx.globalCompositeOperation = 'source-atop';
+      const coldGrad = ctx.createRadialGradient(
+        watcherX, watcherY, 0,
+        watcherX, watcherY, 100
+      );
+      coldGrad.addColorStop(0, 'rgba(138, 180, 232, 0.06)');
+      coldGrad.addColorStop(1, 'rgba(100, 150, 220, 0)');
+      ctx.fillStyle = coldGrad;
+      ctx.beginPath();
+      ctx.arc(watcherX, watcherY, 120, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Step 4: Copy canvas data to persistent CanvasTexture and draw
     const texCtx = this.canvasTexture.getContext();

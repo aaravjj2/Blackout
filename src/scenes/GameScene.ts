@@ -51,6 +51,7 @@ export class GameScene extends Phaser.Scene {
   private brightnessArc!: Phaser.GameObjects.Graphics;
   private voidDots!: Phaser.GameObjects.Graphics;
   private levelText!: Phaser.GameObjects.Text;
+  private collectibleText!: Phaser.GameObjects.Text;
 
   // Death state
   private dead = false;
@@ -134,6 +135,10 @@ export class GameScene extends Phaser.Scene {
       fontSize: '12px', color: '#6B6560', fontFamily: 'monospace',
     });
     this.levelText.setDepth(200);
+    this.collectibleText = this.add.text(GAME_WIDTH / 2, 12, '', {
+      fontSize: '12px', color: '#6B6560', fontFamily: 'monospace',
+    });
+    this.collectibleText.setOrigin(0.5, 0).setDepth(200);
 
     // Death text
     this.deathText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, 'extinguished.', {
@@ -300,7 +305,11 @@ export class GameScene extends Phaser.Scene {
     this.renderShades();
     this.renderPlayer();
     this.renderMoths();
-    this.lightRenderer.render(this.player);
+    this.lightRenderer.render(
+      this.player,
+      this.watcher?.x,
+      this.watcher?.y,
+    );
     this.renderMirrorBeams();
     this.renderHUD();
 
@@ -535,14 +544,12 @@ export class GameScene extends Phaser.Scene {
       this.voidDots.fillCircle(20 + i * 14, 20, 4);
     }
 
-    // Collectible counter
+    // Collectible counter (reuse existing text)
     if (this.collectibles.length > 0) {
       const collected = this.collectibles.filter(c => c.collected).length;
-      const txt = this.add.text(GAME_WIDTH / 2, 12, `${collected}/${this.collectibles.length}`, {
-        fontSize: '12px', color: '#6B6560', fontFamily: 'monospace',
-      });
-      txt.setOrigin(0.5, 0).setDepth(200);
-      this.time.delayedCall(50, () => txt.destroy());
+      this.collectibleText.setText(`${collected}/${this.collectibles.length}`);
+    } else {
+      this.collectibleText.setText('');
     }
   }
 

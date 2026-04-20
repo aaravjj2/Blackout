@@ -49,6 +49,16 @@ export class MainMenuScene extends Phaser.Scene {
     begin.on('pointerout', () => begin.setColor('#6B6560'));
     begin.on('pointerdown', () => this.startGame());
 
+    // "how to play" option
+    const howto = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 90, 'how to play', {
+      fontSize: '12px', fontFamily: 'monospace', color: '#6B6560',
+    });
+    howto.setOrigin(0.5);
+    howto.setInteractive({ useHandCursor: true });
+    howto.on('pointerdown', () => this.scene.start('HowToPlayScene'));
+    howto.on('pointerover', () => howto.setColor('#F5F0E8'));
+    howto.on('pointerout', () => howto.setColor('#6B6560'));
+
     // Keyboard: any key starts
     this.input.keyboard!.on('keydown', () => this.startGame());
 
