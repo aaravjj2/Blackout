@@ -189,8 +189,20 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Update mirror system
+    const prevSensorsActive = this.mirrorSystem.sensors.filter(s => s.isActive).length;
+    const prevBeams = this.mirrorSystem.beams.length;
     this.mirrorSystem.update(this.player.x, this.player.y, this.player.brightness, this.activeWalls);
     this.activeWalls = this.buildActiveWalls();
+
+    // Mirror reflect audio: play when new beams appear
+    if (this.mirrorSystem.beams.length > prevBeams && prevBeams === 0) {
+      this.audioEngine.playMirrorReflect();
+    }
+    // Sensor trigger audio: play when a new sensor activates
+    const nowSensorsActive = this.mirrorSystem.sensors.filter(s => s.isActive).length;
+    if (nowSensorsActive > prevSensorsActive) {
+      this.audioEngine.playSensorTrigger();
+    }
 
     // Check moth collisions
     for (const moth of this.moths) {
@@ -218,7 +230,7 @@ export class GameScene extends Phaser.Scene {
           // Push void away
           v.x += (v.x - this.player.x) * 0.5;
           v.y += (v.y - this.player.y) * 0.5;
-          this.audioEngine.playDeath();
+          this.audioEngine.playVoidContact();
         }
         if (this.player.voidContacts >= 3) {
           this.killPlayer();
@@ -247,6 +259,19 @@ export class GameScene extends Phaser.Scene {
 
     // Audio
     this.audioEngine.updateBrightness(this.player.brightness);
+
+    // Moth proximity audio
+    let nearestMothDist = Infinity;
+    for (const moth of this.moths) {
+      const d = dist(moth.x, moth.y, this.player.x, this.player.y);
+      if (d < nearestMothDist) nearestMothDist = d;
+    }
+    this.audioEngine.updateMothProximity(nearestMothDist, this.moths.length);
+
+    // Watcher audio
+    if (this.watcher) {
+      this.audioEngine.updateWatcher(this.watcher.state, dt);
+    }
 
     // Update particles
     this.particles.update(dt);
@@ -591,6 +616,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private completeLevel(): void {
+    this.audioEngine.playLevelComplete();
     const nextIndex = this.levelIndex + 1;
     if (nextIndex >= ALL_LEVELS.length) {
       // Game complete - go to end scene
