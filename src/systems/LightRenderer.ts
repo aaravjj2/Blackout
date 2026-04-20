@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT, COLOR_DARKNESS, COLOR_DARKNESS_ALPHA } from '../utils/constants.js';
+import { GAME_WIDTH, GAME_HEIGHT, COLOR_DARKNESS_ALPHA } from '../utils/constants.js';
 import type { Player } from '../entities/Player.js';
 
 export class LightRenderer {
@@ -7,19 +7,24 @@ export class LightRenderer {
   private darknessCanvas: HTMLCanvasElement;
   private darknessCtx: CanvasRenderingContext2D;
   private renderTexture: Phaser.GameObjects.RenderTexture;
+  private canvasTexture!: Phaser.Textures.CanvasTexture;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
 
-    // Create offscreen canvas for darkness
+    // Create offscreen canvas for darkness compositing
     this.darknessCanvas = document.createElement('canvas');
     this.darknessCanvas.width = GAME_WIDTH;
     this.darknessCanvas.height = GAME_HEIGHT;
-    this.darknessCtx = this.darknessCanvas.getContext('2d')!;
+    this.darknessCtx = this.darknessCanvas.getContext('2d', { willReadFrequently: true })!;
 
-    // Create a render texture from the canvas
+    // Create a persistent CanvasTexture — no per-frame create/destroy
+    const ct = scene.textures.createCanvas('__darkness__', GAME_WIDTH, GAME_HEIGHT);
+    if (ct) this.canvasTexture = ct;
+
+    // Render texture to composite onto the game
     this.renderTexture = scene.add.renderTexture(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    this.renderTexture.setDepth(100); // Render on top of everything
+    this.renderTexture.setDepth(100);
   }
 
   render(player: Player): void {
@@ -38,8 +43,6 @@ export class LightRenderer {
       player.x, player.y, 0,
       player.x, player.y, radius
     );
-
-    // Warm center fading to transparent
     gradient.addColorStop(0, 'rgba(255, 220, 130, 1.0)');
     gradient.addColorStop(0.3, 'rgba(255, 200, 100, 0.95)');
     gradient.addColorStop(0.6, 'rgba(255, 180, 70, 0.7)');
@@ -51,7 +54,7 @@ export class LightRenderer {
     ctx.arc(player.x, player.y, radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Step 3: Add a warm tint back (source-atop to only affect lit area)
+    // Step 3: Warm tint over lit area
     ctx.globalCompositeOperation = 'source-atop';
     const warmGradient = ctx.createRadialGradient(
       player.x, player.y, 0,
@@ -64,15 +67,17 @@ export class LightRenderer {
     ctx.arc(player.x, player.y, radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Step 4: Draw darkness canvas onto render texture
+    // Step 4: Copy canvas data to persistent CanvasTexture and draw
+    const texCtx = this.canvasTexture.getContext();
+    texCtx.drawImage(this.darknessCanvas, 0, 0);
+    this.canvasTexture.update();
+
     this.renderTexture.clear();
-    // Use the canvas as a texture source
-    const texture = this.scene.textures.addCanvas('__darkness__', this.darknessCanvas);
-    this.renderTexture.draw(texture);
-    this.scene.textures.remove('__darkness__');
+    this.renderTexture.draw(this.canvasTexture);
   }
 
   destroy(): void {
     this.renderTexture.destroy();
+    this.scene.textures.remove('__darkness__');
   }
 }

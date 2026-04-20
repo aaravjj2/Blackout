@@ -31,6 +31,8 @@ export class GameScene extends Phaser.Scene {
   private collectibles: { x: number; y: number; collected: boolean }[] = [];
   private particles!: ParticleSystem;
   private particleGraphics!: Phaser.GameObjects.Graphics;
+  private exitGraphics!: Phaser.GameObjects.Graphics;
+  private gameTime = 0;
   private shakeAmount = 0;
   private shakeDuration = 0;
 
@@ -86,12 +88,9 @@ export class GameScene extends Phaser.Scene {
     this.wallGraphics = this.add.graphics();
     this.drawWalls();
 
-    // Exit
-    const exitGfx = this.add.graphics();
-    exitGfx.fillStyle(COLOR_EXIT, 0.7);
-    exitGfx.fillRect(this.levelData.exit.x, this.levelData.exit.y, this.levelData.exit.w, this.levelData.exit.h);
-    exitGfx.fillStyle(COLOR_EXIT, 0.15);
-    exitGfx.fillRect(this.levelData.exit.x - 10, this.levelData.exit.y - 10, this.levelData.exit.w + 20, this.levelData.exit.h + 20);
+    // Exit (animated)
+    this.exitGraphics = this.add.graphics();
+    this.renderExit();
 
     // Player
     this.player = new Player(this, this.levelData.playerStart.x, this.levelData.playerStart.y);
@@ -251,6 +250,8 @@ export class GameScene extends Phaser.Scene {
 
     // Update particles
     this.particles.update(dt);
+    this.gameTime += dt;
+    this.renderExit();
 
     // Screen shake
     if (this.shakeDuration > 0) {
@@ -457,6 +458,28 @@ export class GameScene extends Phaser.Scene {
       this.mothGraphics.fillStyle(0xFFFFFF, 0.7);
       this.mothGraphics.fillCircle(moth.x, moth.y, MOTH_SIZE / 4);
     }
+  }
+
+  private renderExit(): void {
+    this.exitGraphics.clear();
+    const ex = this.levelData.exit;
+    // Pulsing glow
+    const pulse = 0.6 + Math.sin(this.gameTime * 2) * 0.2;
+    const glowExpand = 8 + Math.sin(this.gameTime * 1.5) * 4;
+
+    // Outer glow
+    this.exitGraphics.fillStyle(0x1D9E75, 0.08 * pulse);
+    this.exitGraphics.fillRect(
+      ex.x - glowExpand, ex.y - glowExpand,
+      ex.w + glowExpand * 2, ex.h + glowExpand * 2
+    );
+    // Main door
+    this.exitGraphics.fillStyle(0x1D9E75, 0.5 * pulse);
+    this.exitGraphics.fillRect(ex.x, ex.y, ex.w, ex.h);
+    // Bright edge
+    this.exitGraphics.fillStyle(0x2DE095, 0.3 * pulse);
+    this.exitGraphics.fillRect(ex.x, ex.y, ex.w, 2);
+    this.exitGraphics.fillRect(ex.x, ex.y + ex.h - 2, ex.w, 2);
   }
 
   private renderHUD(): void {

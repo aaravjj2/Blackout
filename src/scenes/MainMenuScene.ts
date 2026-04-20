@@ -3,38 +3,41 @@ import { GAME_WIDTH, GAME_HEIGHT } from '../utils/constants.js';
 import { AudioEngine } from '../audio/AudioEngine.js';
 
 export class MainMenuScene extends Phaser.Scene {
+  private glowGraphics!: Phaser.GameObjects.Graphics;
+  private pulseTime = 0;
+
   constructor() {
     super({ key: 'MainMenuScene' });
   }
 
   create(): void {
-    // Dark background
+    // Pure dark background
     const bg = this.add.graphics();
     bg.fillStyle(0x0A0806, 1);
     bg.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-    // Warm glow at center (the player entity sitting still)
-    const glow = this.add.graphics();
-    glow.fillStyle(0xFFB840, 0.05);
-    glow.fillCircle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 120);
-    glow.fillStyle(0xFFDC80, 0.08);
-    glow.fillCircle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 60);
-    glow.fillStyle(0xFFE8B0, 0.15);
-    glow.fillCircle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 30);
-    glow.fillStyle(0xFFFDE0, 0.6);
-    glow.fillCircle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 8);
+    // Pulsing warm glow at center
+    this.glowGraphics = this.add.graphics();
 
-    // Title
-    const title = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 40, 'BLACKOUT', {
-      fontSize: '24px',
+    // Title — sits inside the light radius
+    const title = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, 'BLACKOUT', {
+      fontSize: '28px',
       fontFamily: 'monospace',
       color: '#F5F0E8',
-      letterSpacing: 10,
+      letterSpacing: 12,
     });
     title.setOrigin(0.5);
 
+    // Subtitle
+    const tagline = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 15, 'the darkness isn\'t empty. it\'s hungry.', {
+      fontSize: '11px',
+      fontFamily: 'monospace',
+      color: '#6B6560',
+    });
+    tagline.setOrigin(0.5);
+
     // "begin" option
-    const begin = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 30, 'begin', {
+    const begin = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 60, 'begin', {
       fontSize: '14px',
       fontFamily: 'monospace',
       color: '#6B6560',
@@ -42,24 +45,54 @@ export class MainMenuScene extends Phaser.Scene {
     begin.setOrigin(0.5);
     begin.setInteractive({ useHandCursor: true });
 
-    // Hover effect
-    begin.on('pointerover', () => {
-      begin.setColor('#F5F0E8');
-    });
-    begin.on('pointerout', () => {
-      begin.setColor('#6B6560');
-    });
-    begin.on('pointerdown', () => {
-      const audioEngine = new AudioEngine();
-      audioEngine.init();
-      this.scene.start('GameScene', { audioEngine, levelIndex: 0 });
-    });
+    begin.on('pointerover', () => begin.setColor('#F5F0E8'));
+    begin.on('pointerout', () => begin.setColor('#6B6560'));
+    begin.on('pointerdown', () => this.startGame());
 
     // Keyboard: any key starts
-    this.input.keyboard!.on('keydown', () => {
-      const audioEngine = new AudioEngine();
-      audioEngine.init();
-      this.scene.start('GameScene', { audioEngine, levelIndex: 0 });
-    });
+    this.input.keyboard!.on('keydown', () => this.startGame());
+
+    // Pulse animation for the glow
+    this.pulseTime = 0;
+  }
+
+  update(_time: number, delta: number): void {
+    this.pulseTime += delta / 1000;
+    this.drawGlow();
+  }
+
+  private drawGlow(): void {
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    // Slow breathing pulse
+    const pulse = 0.85 + Math.sin(this.pulseTime * 0.8) * 0.15;
+
+    this.glowGraphics.clear();
+
+    // Outer soft glow
+    this.glowGraphics.fillStyle(0xFFB840, 0.03 * pulse);
+    this.glowGraphics.fillCircle(cx, cy, 150 * pulse);
+
+    // Mid glow
+    this.glowGraphics.fillStyle(0xFFDC80, 0.06 * pulse);
+    this.glowGraphics.fillCircle(cx, cy, 80 * pulse);
+
+    // Inner warm glow
+    this.glowGraphics.fillStyle(0xFFE4A0, 0.12 * pulse);
+    this.glowGraphics.fillCircle(cx, cy, 40 * pulse);
+
+    // Bright core
+    this.glowGraphics.fillStyle(0xFFFDE0, 0.5 * pulse);
+    this.glowGraphics.fillCircle(cx, cy, 10 * pulse);
+
+    // Tiny bright center
+    this.glowGraphics.fillStyle(0xFFFFFF, 0.7 * pulse);
+    this.glowGraphics.fillCircle(cx, cy, 3);
+  }
+
+  private startGame(): void {
+    const audioEngine = new AudioEngine();
+    audioEngine.init();
+    this.scene.start('GameScene', { audioEngine, levelIndex: 0 });
   }
 }
