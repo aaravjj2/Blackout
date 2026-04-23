@@ -7,12 +7,16 @@ export class Moth {
   y: number;
   baseX: number;
   baseY: number;
+  private worldWidth: number;
+  private worldHeight: number;
 
-  constructor(x: number, y: number) {
+  constructor(x: number, y: number, worldWidth = 960, worldHeight = 540) {
     this.x = x;
     this.y = y;
     this.baseX = x;
     this.baseY = y;
+    this.worldWidth = worldWidth;
+    this.worldHeight = worldHeight;
   }
 
   update(dt: number, player: Player, allMoths: Moth[], walls: Rect[]): void {
@@ -70,8 +74,8 @@ export class Moth {
     }
 
     // Bounds
-    newX = Math.max(MOTH_SIZE, Math.min(960 - MOTH_SIZE, newX));
-    newY = Math.max(MOTH_SIZE, Math.min(540 - MOTH_SIZE, newY));
+    newX = Math.max(MOTH_SIZE, Math.min(this.worldWidth - MOTH_SIZE, newX));
+    newY = Math.max(MOTH_SIZE, Math.min(this.worldHeight - MOTH_SIZE, newY));
 
     this.x = newX;
     this.y = newY;

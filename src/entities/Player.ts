@@ -17,8 +17,14 @@ export class Player {
   maxBrightness: number;
   voidContacts: number;
   alive: boolean;
+  private worldWidth: number;
+  private worldHeight: number;
+  private touchMoveX = 0;
+  private touchMoveY = 0;
+  private touchMoveActive = false;
+  private touchDim = false;
+  private touchBrightTimer = 0;
 
-  // Cached keys
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys;
   private keyW: Phaser.Input.Keyboard.Key;
   private keyA: Phaser.Input.Keyboard.Key;
@@ -27,7 +33,7 @@ export class Player {
   private spaceKey: Phaser.Input.Keyboard.Key;
   private shiftKey: Phaser.Input.Keyboard.Key;
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
+  constructor(scene: Phaser.Scene, x: number, y: number, worldWidth = 960, worldHeight = 540) {
     this.scene = scene;
     this.x = x;
     this.y = y;
@@ -36,6 +42,8 @@ export class Player {
     this.maxBrightness = 1.0;
     this.voidContacts = 0;
     this.alive = true;
+    this.worldWidth = worldWidth;
+    this.worldHeight = worldHeight;
 
     // Cache key references
     const kb = scene.input.keyboard!;
@@ -50,11 +58,12 @@ export class Player {
 
   update(dt: number, walls: Rect[]): void {
     if (!this.alive) return;
+    if (this.touchBrightTimer > 0) this.touchBrightTimer = Math.max(0, this.touchBrightTimer - dt);
+    const touchBright = this.touchBrightTimer > 0;
 
-    // Input: brightness
-    if (this.spaceKey.isDown) {
+    if (this.spaceKey.isDown || this.touchDim) {
       this.targetBrightness = 0.1; // Dim
-    } else if (this.shiftKey.isDown) {
+    } else if (this.shiftKey.isDown || touchBright) {
       this.targetBrightness = Math.min(this.maxBrightness, 1.0); // Brilliant
     } else {
       this.targetBrightness = BRIGHTNESS_NORMAL;
@@ -71,7 +80,6 @@ export class Player {
       this.brightness = Math.max(this.brightness - DIM_RAMP_SPEED * dt, this.targetBrightness);
     }
 
-    // Movement
     const speed = getSpeed(this.brightness);
     let mx = 0, my = 0;
     if (this.cursors.left.isDown || this.keyA.isDown) mx -= 1;
@@ -79,11 +87,13 @@ export class Player {
     if (this.cursors.up.isDown || this.keyW.isDown) my -= 1;
     if (this.cursors.down.isDown || this.keyS.isDown) my += 1;
 
-    // Normalize diagonal
     const len = Math.sqrt(mx * mx + my * my);
     if (len > 0) {
       mx /= len;
       my /= len;
+    } else if (this.touchMoveActive) {
+      mx = this.touchMoveX;
+      my = this.touchMoveY;
     }
 
     const newX = this.x + mx * speed * dt;
@@ -103,8 +113,8 @@ export class Player {
     }
 
     // Bounds
-    resolvedX = Math.max(PLAYER_SIZE, Math.min(960 - PLAYER_SIZE, resolvedX));
-    resolvedY = Math.max(PLAYER_SIZE, Math.min(540 - PLAYER_SIZE, resolvedY));
+    resolvedX = Math.max(PLAYER_SIZE, Math.min(this.worldWidth - PLAYER_SIZE, resolvedX));
+    resolvedY = Math.max(PLAYER_SIZE, Math.min(this.worldHeight - PLAYER_SIZE, resolvedY));
 
     this.x = resolvedX;
     this.y = resolvedY;
@@ -118,13 +128,38 @@ export class Player {
     this.alive = false;
   }
 
-  reset(x: number, y: number): void {
+  reset(x: number, y: number, worldWidth?: number, worldHeight?: number): void {
     this.x = x;
     this.y = y;
+    if (worldWidth !== undefined) this.worldWidth = worldWidth;
+    if (worldHeight !== undefined) this.worldHeight = worldHeight;
     this.brightness = BRIGHTNESS_NORMAL;
     this.targetBrightness = BRIGHTNESS_NORMAL;
     this.maxBrightness = 1.0;
     this.voidContacts = 0;
     this.alive = true;
+    this.clearTouchMove();
+    this.touchDim = false;
+    this.touchBrightTimer = 0;
+  }
+
+  setTouchMove(x: number, y: number): void {
+    this.touchMoveX = x;
+    this.touchMoveY = y;
+    this.touchMoveActive = true;
+  }
+
+  clearTouchMove(): void {
+    this.touchMoveX = 0;
+    this.touchMoveY = 0;
+    this.touchMoveActive = false;
+  }
+
+  setTouchDim(active: boolean): void {
+    this.touchDim = active;
+  }
+
+  triggerTouchBright(duration = 0.5): void {
+    this.touchBrightTimer = Math.max(this.touchBrightTimer, duration);
   }
 }

@@ -1,0 +1,31 @@
+
+Running 18 tests using 5 workers
+
+  ✓   2 tests/blackout.spec.ts:3:1 › game canvas loads (1.2s)
+  ✓   6 tests/blackout.spec.ts:12:1 › canvas scales on mobile viewport (881ms)
+  ✓   3 tests/smoke.spec.ts:9:3 › Blackout Smoke Tests › game canvas loads (2.1s)
+Canvas elements: 1
+Console errors: 0
+  ✓   4 tests/level-audit.spec.ts:5:3 › Level Load Audit › all 10 levels load without console errors (2.9s)
+  ✓   8 tests/smoke.spec.ts:14:3 › Blackout Smoke Tests › tap overlay visible on load (1.7s)
+  ✓   9 tests/level-audit.spec.ts:44:3 › Level Load Audit › level data structure validation (1.5s)
+Average frame time: 16.63ms
+  ✓   7 tests/blackout.spec.ts:19:1 › 60fps performance check (3.7s)
+  ✓  10 tests/smoke.spec.ts:20:3 › Blackout Smoke Tests › game starts after clicking overlay (2.2s)
+  ✓  12 tests/smoke.spec.ts:33:3 › Blackout Smoke Tests › no console errors on load (3.4s)
+GIF frames saved to screenshots/gif-frame-*.png
+To create GIF: ffmpeg -framerate 2 -i screenshots/gif-frame-%02d.png -loop 0 screenshots/gameplay.gif
+  ✓  13 tests/smoke.spec.ts:47:3 › Blackout Smoke Tests › screenshot - initial state (1.4s)
+  ✓   1 tests/gif-frames.spec.ts:6:1 › record gameplay frames for GIF (11.0s)
+  ✓  14 tests/smoke.spec.ts:51:3 › Blackout Smoke Tests › screenshot - game running (2.5s)
+Errors after stress test: 0
+  ✓  11 tests/level-audit.spec.ts:58:3 › Level Load Audit › rapid level restart stress test (10.9s)
+  ✓  15 tests/smoke.spec.ts:57:3 › Blackout Smoke Tests › screenshot - dim state (2.4s)
+Average FPS: 60.6
+Average frame time: 16.51ms
+  ✓   5 tests/playthrough.spec.ts:13:3 › Blackout Play-Through › full Level 1 play-through with screenshots at every stage (16.2s)
+  ✓  17 tests/playthrough.spec.ts:88:3 › Blackout Play-Through › mobile viewport test (1.3s)
+  ✓  16 tests/smoke.spec.ts:66:3 › Blackout Smoke Tests › screenshot - bright state (2.4s)
+  ✓  18 tests/smoke.spec.ts:75:3 › Blackout Smoke Tests › build output exists (1.3s)
+
+  18 passed (20.8s)

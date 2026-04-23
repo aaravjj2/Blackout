@@ -1,5 +1,6 @@
 # /blackout-loop
-Run the following 6 steps in an infinite loop until the user says "stop" or "exit".
+Run the following 6 steps for exactly 500 iterations, then stop.
+Stop early ONLY if the user says "stop" or "exit".
 
 **Context:** Blackout — Pixel Forge Jam 2026 (April 18–25)
 Stack: TypeScript + Phaser 3 + Web Audio API + Vite
@@ -145,9 +146,9 @@ Write live URL to DEPLOY_URL.txt.
 echo "\n---\n## Iteration $N Changes\n<what changed from original PRD>" >> blackout-prd.md
 ```
 
-## STEP 6 — Compact + Loop
+## STEP 6 — Compact + Counter + Loop
 
-Write ./loop-logs/summary-N.md (this is the memory for all future iterations):
+**Write ./loop-logs/summary-N.md** (memory for all future iterations):
 - Jam day and iteration number
 - Exact state of the game (what levels exist, what enemies work, what's broken)
 - What was built this iteration and whether it succeeded
@@ -155,8 +156,24 @@ Write ./loop-logs/summary-N.md (this is the memory for all future iterations):
 - Current completion % toward the Definition of Done
 - The single most important thing for next iteration
 
-Run /compact.
+**Update the iteration counter:**
+```bash
+echo $((N)) > ./loop-logs/.iteration-count
+```
 
-Immediately restart at STEP 1 with iteration N+1.
+**MANDATORY: Run /compact now.** Do this every single iteration without exception.
+This keeps context fresh and prevents degradation across 500 iterations.
 
-**Never stop unless the user says "stop" or "exit".**
+**Check the counter:**
+```bash
+COUNT=$(cat ./loop-logs/.iteration-count 2>/dev/null || echo 0)
+if [ "$COUNT" -ge 500 ]; then
+  echo "✅ 500 iterations complete. Loop finished."
+  exit 0
+fi
+```
+
+If count < 500: immediately restart at STEP 1 with iteration N+1.
+If count >= 500: stop, print a final summary of all 500 iterations, done.
+
+**Stop early ONLY if the user says "stop" or "exit".**

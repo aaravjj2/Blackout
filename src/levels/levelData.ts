@@ -66,21 +66,29 @@ const LEVEL_1: LevelData = {
   mirrors: [], sensors: [], doors: [],
 };
 
-// Level 2 — The Chamber
+// Level 2 — The Chamber (full viewport, collectible orbs + moths)
 const LEVEL_2: LevelData = {
-  id: 2, name: 'The Chamber', width: 640, height: 640,
+  id: 2, name: 'The Chamber', width: 960, height: 540,
   walls: [
-    { x: 0, y: 0, w: 640, h: 40 }, { x: 0, y: 600, w: 640, h: 40 },
-    { x: 0, y: 0, w: 40, h: 640 }, { x: 600, y: 0, w: 40, h: 280 },
-    { x: 600, y: 360, w: 40, h: 280 },
-    { x: 180, y: 180, w: 60, h: 60 }, { x: 400, y: 400, w: 60, h: 60 },
-    { x: 280, y: 300, w: 80, h: 40 },
+    // Outer boundary
+    { x: 0, y: 0, w: 960, h: 40 }, { x: 0, y: 500, w: 960, h: 40 },
+    { x: 0, y: 0, w: 40, h: 540 },
+    // Exit wall with gap
+    { x: 880, y: 0, w: 80, h: 180 }, { x: 880, y: 360, w: 80, h: 180 },
+    // Interior pillars (obstacles creating paths)
+    { x: 200, y: 140, w: 50, h: 50 },
+    { x: 400, y: 300, w: 50, h: 50 },
+    { x: 600, y: 160, w: 50, h: 50 },
+    { x: 700, y: 380, w: 50, h: 50 },
+    // Divider creating two paths
+    { x: 460, y: 40, w: 25, h: 160 },
+    { x: 460, y: 340, w: 25, h: 160 },
   ],
-  playerStart: { x: 80, y: 320 },
-  exit: { x: 600, y: 280, w: 30, h: 80 },
-  moths: [{ x: 200, y: 150 }, { x: 450, y: 200 }, { x: 350, y: 450 }, { x: 150, y: 500 }],
+  playerStart: { x: 100, y: 270 },
+  exit: { x: 880, y: 180, w: 30, h: 180 },
+  moths: [{ x: 250, y: 200 }, { x: 500, y: 150 }, { x: 650, y: 350 }, { x: 350, y: 420 }],
   shades: [], voids: [], watcher: null,
-  collectibles: [{ x: 150, y: 150 }, { x: 480, y: 300 }, { x: 300, y: 520 }],
+  collectibles: [{ x: 160, y: 120 }, { x: 530, y: 270 }, { x: 750, y: 200 }],
   mirrors: [], sensors: [], doors: [],
 };
 

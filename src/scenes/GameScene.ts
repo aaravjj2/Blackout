@@ -4,11 +4,11 @@ import { Moth } from '../entities/Moth.js';
 import { Shade } from '../entities/Shade.js';
 import { VoidEntity } from '../entities/VoidEntity.js';
 import { Watcher } from '../entities/Watcher.js';
-import { MirrorSystem } from '../systems/MirrorSystem.js';
+import { MirrorSystem, type Door } from '../systems/MirrorSystem.js';
 import { LightRenderer } from '../systems/LightRenderer.js';
 import { AudioEngine } from '../audio/AudioEngine.js';
 import { ParticleSystem } from '../systems/Particles.js';
-import { ALL_LEVELS } from '../levels/levelData.js';
+import { ALL_LEVELS, type LevelData } from '../levels/levelData.js';
 import {
   GAME_WIDTH, GAME_HEIGHT,
   COLOR_WALL, COLOR_WALL_OUTLINE, COLOR_FLOOR, COLOR_EXIT,
@@ -28,6 +28,7 @@ export class GameScene extends Phaser.Scene {
   private walls: Rect[] = [];
   private activeWalls: Rect[] = [];
   private levelIndex = 0;
+  private normalizedLevel!: LevelData;
   private collectibles: { x: number; y: number; collected: boolean }[] = [];
   private particles!: ParticleSystem;
   private particleGraphics!: Phaser.GameObjects.Graphics;
@@ -35,6 +36,9 @@ export class GameScene extends Phaser.Scene {
   private gameTime = 0;
   private shakeAmount = 0;
   private shakeDuration = 0;
+  private exitReady = false;
+  private nearestMothDist = Infinity;
+  private threatPulse = 0;
 
   // Graphics
   private wallGraphics!: Phaser.GameObjects.Graphics;
@@ -75,12 +79,15 @@ export class GameScene extends Phaser.Scene {
   // Ambient particles (floating embers in the darkness)
   private ambientParticles: { x: number; y: number; vx: number; vy: number; alpha: number; size: number; life: number }[] = [];
   private ambientGraphics!: Phaser.GameObjects.Graphics;
+  private readonly maxAmbientParticles = 12;
 
   // Player trail
   private playerTrail: { x: number; y: number; alpha: number }[] = [];
 
   // Level data reference
-  private get levelData() { return ALL_LEVELS[this.levelIndex] ?? ALL_LEVELS[0]; }
+  private get levelData(): LevelData {
+    return this.normalizedLevel;
+  }
 
   constructor() {
     super({ key: 'GameScene' });
@@ -89,11 +96,22 @@ export class GameScene extends Phaser.Scene {
   init(data: { audioEngine: AudioEngine; levelIndex: number }): void {
     this.audioEngine = data.audioEngine;
     this.levelIndex = data.levelIndex ?? 0;
+    this.normalizedLevel = this.normalizeLevel(ALL_LEVELS[this.levelIndex]);
   }
 
   create(): void {
     this.dead = false;
-    this.walls = [...this.levelData.walls];
+    const mirrors = this.levelData.mirrors.filter(m => Boolean(m));
+    const sensors = this.levelData.sensors.filter(s => Boolean(s));
+    const doors = this.levelData.doors.filter((d): d is Door => Boolean(d && d.rect));
+    this.walls = this.levelData.walls.filter(wall => Boolean(wall));
+
+    // Mirror system must exist before deriving active walls (closed doors are walls).
+    this.mirrorSystem = new MirrorSystem(
+      mirrors.map(m => ({ ...m })),
+      sensors.map(s => ({ ...s })),
+      doors.map(d => ({ ...d, rect: { ...d.rect } })),
+    );
     this.activeWalls = this.buildActiveWalls();
 
     // Floor with subtle grid (covers full level area)
@@ -124,24 +142,31 @@ export class GameScene extends Phaser.Scene {
     this.renderExit();
 
     // Player
-    this.player = new Player(this, this.levelData.playerStart.x, this.levelData.playerStart.y);
+    this.player = new Player(
+      this,
+      this.levelData.playerStart.x,
+      this.levelData.playerStart.y,
+      this.levelData.width,
+      this.levelData.height,
+    );
 
     // Enemies
-    this.moths = this.levelData.moths.map(m => new Moth(m.x, m.y));
+    this.moths = this.levelData.moths
+      .filter(m => Boolean(m))
+      .map(m => new Moth(m.x, m.y, this.levelData.width, this.levelData.height));
     this.mothTrails = this.moths.map(() => []);
-    this.shades = this.levelData.shades.map(s => new Shade(s));
-    this.voids = this.levelData.voids.map(v => new VoidEntity(v.x, v.y));
+    this.shades = this.levelData.shades
+      .filter(s => Boolean(s))
+      .map(s => new Shade(s));
+    this.voids = this.levelData.voids
+      .filter(v => Boolean(v))
+      .map(v => new VoidEntity(v.x, v.y));
     this.watcher = this.levelData.watcher ? new Watcher(this.levelData.watcher.x, this.levelData.watcher.y) : null;
 
     // Collectibles
-    this.collectibles = this.levelData.collectibles.map(c => ({ ...c, collected: false }));
-
-    // Mirror system
-    this.mirrorSystem = new MirrorSystem(
-      [...this.levelData.mirrors],
-      this.levelData.sensors.map(s => ({ ...s })),
-      this.levelData.doors.map(d => ({ ...d, rect: { ...d.rect } })),
-    );
+    this.collectibles = this.levelData.collectibles
+      .filter(c => Boolean(c))
+      .map(c => ({ ...c, collected: false }));
 
     // Graphics objects
     this.playerGraphics = this.add.graphics();
@@ -202,7 +227,7 @@ export class GameScene extends Phaser.Scene {
     this.ambientGraphics = this.add.graphics();
     this.ambientGraphics.setDepth(99); // Just below darkness layer
     this.ambientParticles = [];
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < this.maxAmbientParticles; i++) {
       this.ambientParticles.push({
         x: Math.random() * GAME_WIDTH,
         y: Math.random() * GAME_HEIGHT,
@@ -325,15 +350,8 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // Check exit (only if door is open or no doors)
-    const doorsOpen = this.mirrorSystem.doors.every(d => d.isOpen);
-    const hasDoors = this.mirrorSystem.doors.length > 0;
-    const canExit = hasDoors ? doorsOpen : true;
-    const allCollected = this.collectibles.every(c => c.collected);
-    const needsCollectibles = this.collectibles.length > 0;
-    const fullyReady = canExit && (needsCollectibles ? allCollected : true);
-
-    if (fullyReady && pointInRect(this.player.x, this.player.y, this.levelData.exit)) {
+    this.exitReady = this.isExitReady();
+    if (this.exitReady && pointInRect(this.player.x, this.player.y, this.levelData.exit)) {
       this.completeLevel();
       return;
     }
@@ -347,6 +365,7 @@ export class GameScene extends Phaser.Scene {
       const d = dist(moth.x, moth.y, this.player.x, this.player.y);
       if (d < nearestMothDist) nearestMothDist = d;
     }
+    this.nearestMothDist = nearestMothDist;
     this.audioEngine.updateMothProximity(nearestMothDist, this.moths.length);
 
     // Watcher audio
@@ -358,6 +377,7 @@ export class GameScene extends Phaser.Scene {
     // Update particles
     this.particles.update(dt);
     this.gameTime += dt;
+    this.threatPulse += dt * (2 + this.getThreatLevel() * 8);
 
     // Update ambient particles
     for (const p of this.ambientParticles) {
@@ -448,6 +468,12 @@ export class GameScene extends Phaser.Scene {
       this.flashOverlay.fillStyle(0xFFE8C0, this.levelCompleteFlash * 0.3);
       this.flashOverlay.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     }
+    const threatLevel = this.getThreatLevel();
+    if (threatLevel > 0.01) {
+      const pulse = 0.5 + Math.sin(this.threatPulse) * 0.5;
+      this.flashOverlay.fillStyle(0x7A2616, threatLevel * (0.015 + pulse * 0.03));
+      this.flashOverlay.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    }
     // Cold blue tint when Watcher is aggro
     if (this.watcher?.isAggro) {
       this.flashOverlay.fillStyle(0x8AB4E8, 0.04);
@@ -461,8 +487,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private buildActiveWalls(): Rect[] {
-    const closedDoors = this.mirrorSystem.doors
-      .filter(d => !d.isOpen)
+    const doors = this.mirrorSystem && Array.isArray(this.mirrorSystem.doors)
+      ? this.mirrorSystem.doors
+      : [];
+    const closedDoors = doors
+      .filter(d => !d.isOpen && d.rect)
       .map(d => d.rect);
     return [...this.walls, ...closedDoors];
   }
@@ -479,7 +508,9 @@ export class GameScene extends Phaser.Scene {
 
   private renderDoors(): void {
     this.doorGraphics.clear();
-    for (const door of this.mirrorSystem.doors) {
+    const doors = Array.isArray(this.mirrorSystem.doors) ? this.mirrorSystem.doors : [];
+    for (const door of doors) {
+      if (!door?.rect) continue;
       if (door.isOpen) {
         // Open door - faint outline
         this.doorGraphics.lineStyle(1, 0x1D9E75, 0.3);
@@ -625,7 +656,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Watcher body - large vaguely humanoid
-    const pulseAlpha = w.isAggro ? 0.7 + Math.sin(Date.now() / 200) * 0.3 : 0.5;
+    const pulseAlpha = w.isAggro ? 0.7 + Math.sin(this.gameTime * 8) * 0.3 : 0.5;
     this.watcherGraphics.fillStyle(0x1A2040, pulseAlpha);
     this.watcherGraphics.fillRect(w.x - w.size / 2, w.y - w.size / 2, w.size, w.size);
     // Blue outline
@@ -685,20 +716,39 @@ export class GameScene extends Phaser.Scene {
     this.playerGraphics.fillCircle(this.player.x, this.player.y, PLAYER_SIZE / 2);
     this.playerGraphics.fillStyle(0xFFFDE0, 1);
     this.playerGraphics.fillCircle(this.player.x, this.player.y, PLAYER_SIZE / 4);
+
+    const threatLevel = this.getThreatLevel();
+    if (threatLevel > 0.05) {
+      const ringRadius = r * 0.35 + Math.sin(this.threatPulse) * 3;
+      this.playerGraphics.lineStyle(1.5, 0xFF7A52, 0.15 + threatLevel * 0.2);
+      this.playerGraphics.strokeCircle(this.player.x, this.player.y, Math.max(10, ringRadius));
+    }
   }
 
   private renderMoths(): void {
     this.mothGraphics.clear();
+    const camera = this.cameras.main;
+    const minX = camera.scrollX - 20;
+    const maxX = camera.scrollX + GAME_WIDTH + 20;
+    const minY = camera.scrollY - 20;
+    const maxY = camera.scrollY + GAME_HEIGHT + 20;
+
     for (let i = 0; i < this.moths.length; i++) {
       const moth = this.moths[i];
       const trail = this.mothTrails[i];
       trail.push({ x: moth.x, y: moth.y, alpha: 0.6 });
       if (trail.length > 4) trail.shift();
+      const onScreen = moth.x >= minX && moth.x <= maxX && moth.y >= minY && moth.y <= maxY;
       for (const t of trail) {
+        if (!onScreen) {
+          t.alpha *= 0.86;
+          continue;
+        }
         this.mothGraphics.fillStyle(0xD0D0D0, t.alpha * 0.3);
         this.mothGraphics.fillCircle(t.x, t.y, MOTH_SIZE / 3);
         t.alpha *= 0.9;
       }
+      if (!onScreen) continue;
       // Flutter animation — size oscillates
       const flutter = Math.sin(this.gameTime * 12 + i * 2) * 0.15;
       const size = MOTH_SIZE / 2 * (1 + flutter);
@@ -722,31 +772,61 @@ export class GameScene extends Phaser.Scene {
     const pulse = 0.6 + Math.sin(this.gameTime * 2) * 0.2;
     const breathe = Math.sin(this.gameTime * 1.5) * 4;
 
-    // Outer aura
-    this.exitGraphics.fillStyle(0x1D9E75, 0.04 * pulse);
+    const baseColor = this.exitReady ? 0x1D9E75 : 0x7A5230;
+    const glowColor = this.exitReady ? 0x2DE095 : 0xB8834A;
+    const coreColor = this.exitReady ? 0x40FFB8 : 0xD39A58;
+
+    this.exitGraphics.fillStyle(baseColor, (this.exitReady ? 0.04 : 0.03) * pulse);
     this.exitGraphics.fillCircle(cx, cy, 40 + breathe);
 
-    // Mid glow ring
-    this.exitGraphics.fillStyle(0x1D9E75, 0.1 * pulse);
+    this.exitGraphics.fillStyle(baseColor, (this.exitReady ? 0.1 : 0.07) * pulse);
     this.exitGraphics.fillCircle(cx, cy, 25 + breathe * 0.5);
 
-    // Inner glow
-    this.exitGraphics.fillStyle(0x2DE095, 0.2 * pulse);
+    this.exitGraphics.fillStyle(glowColor, (this.exitReady ? 0.2 : 0.12) * pulse);
     this.exitGraphics.fillCircle(cx, cy, 15 + breathe * 0.3);
 
-    // Core bright spot
-    this.exitGraphics.fillStyle(0x40FFB8, 0.4 * pulse);
-    this.exitGraphics.fillCircle(cx, cy, 8);
+    this.exitGraphics.fillStyle(coreColor, (this.exitReady ? 0.4 : 0.22) * pulse);
+    this.exitGraphics.fillCircle(cx, cy, this.exitReady ? 8 : 7);
 
-    // Orbiting particles (2 small dots circling the portal)
-    for (let i = 0; i < 3; i++) {
-      const angle = this.gameTime * (1.5 + i * 0.7) + i * (Math.PI * 2 / 3);
+    const orbCount = this.exitReady ? 3 : 2;
+    for (let i = 0; i < orbCount; i++) {
+      const speed = this.exitReady ? (1.5 + i * 0.7) : (0.8 + i * 0.4);
+      const angle = this.gameTime * speed + i * (Math.PI * 2 / Math.max(1, orbCount));
       const orbitR = 20 + breathe * 0.5;
       const px = cx + Math.cos(angle) * orbitR;
       const py = cy + Math.sin(angle) * orbitR;
-      this.exitGraphics.fillStyle(0x40FFB8, 0.5 + Math.sin(this.gameTime * 3 + i) * 0.3);
-      this.exitGraphics.fillCircle(px, py, 2);
+      const orbAlpha = this.exitReady ? (0.5 + Math.sin(this.gameTime * 3 + i) * 0.3) : 0.25;
+      this.exitGraphics.fillStyle(coreColor, orbAlpha);
+      this.exitGraphics.fillCircle(px, py, this.exitReady ? 2 : 1.5);
     }
+
+    if (!this.exitReady) {
+      this.exitGraphics.lineStyle(1, 0x2A1C10, 0.8);
+      this.exitGraphics.beginPath();
+      this.exitGraphics.moveTo(cx - 6, cy - 6);
+      this.exitGraphics.lineTo(cx + 6, cy + 6);
+      this.exitGraphics.strokePath();
+      this.exitGraphics.beginPath();
+      this.exitGraphics.moveTo(cx - 6, cy + 6);
+      this.exitGraphics.lineTo(cx + 6, cy - 6);
+      this.exitGraphics.strokePath();
+    }
+  }
+
+  private isExitReady(): boolean {
+    const doors = Array.isArray(this.mirrorSystem.doors) ? this.mirrorSystem.doors : [];
+    const canExit = doors.length > 0 ? doors.every(d => d.isOpen) : true;
+    const allCollected = this.collectibles.every(c => c.collected);
+    return canExit && (this.collectibles.length > 0 ? allCollected : true);
+  }
+
+  private getThreatLevel(): number {
+    const mothThreat = this.nearestMothDist < Infinity
+      ? 1 - Math.min(1, Math.max(0, (this.nearestMothDist - 30) / 260))
+      : 0;
+    const watcherThreat = this.watcher?.isAggro ? 1 : 0;
+    const voidThreat = this.player.voidContacts / 3;
+    return Math.min(1, mothThreat * 0.85 + watcherThreat * 0.9 + voidThreat * 0.25);
   }
 
   private renderHUD(): void {
@@ -789,35 +869,63 @@ export class GameScene extends Phaser.Scene {
   private setupTouchControls(): void {
     let touchHoldTimer = 0;
     let lastTapTime = 0;
-    let isHolding = false;
+    let activePointerId: number | null = null;
+    const touchDeadZone = 12;
 
-    this.input.on('pointerdown', (_pointer: Phaser.Input.Pointer) => {
+    const updateTouchMove = (pointer: Phaser.Input.Pointer): void => {
+      if (activePointerId === null || pointer.id !== activePointerId) return;
+      const dx = pointer.worldX - this.player.x;
+      const dy = pointer.worldY - this.player.y;
+      const len = Math.sqrt(dx * dx + dy * dy);
+      if (len < touchDeadZone) {
+        this.player.clearTouchMove();
+        return;
+      }
+      this.player.setTouchMove(dx / len, dy / len);
+    };
+
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       const now = Date.now();
 
-      // Double tap detection for brighten
       if (now - lastTapTime < 300) {
-        this.player.targetBrightness = 1.0;
-        setTimeout(() => { this.player.targetBrightness = 0.6; }, 500);
+        this.player.triggerTouchBright(0.5);
       }
       lastTapTime = now;
 
-      isHolding = true;
+      if (activePointerId === null) activePointerId = pointer.id;
       touchHoldTimer = 0;
+      this.player.setTouchDim(false);
+      updateTouchMove(pointer);
     });
 
-    this.input.on('pointerup', () => {
-      isHolding = false;
-      touchHoldTimer = 0;
-      this.player.targetBrightness = 0.6;
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      updateTouchMove(pointer);
     });
 
-    // Update hold timer in the game loop instead of in pointermove
-    this.events.on('update', () => {
-      if (isHolding) {
-        touchHoldTimer += 0.016;
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (activePointerId !== null && pointer.id !== activePointerId) return;
+      activePointerId = null;
+      touchHoldTimer = 0;
+      this.player.setTouchDim(false);
+      this.player.clearTouchMove();
+    });
+
+    this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
+      if (activePointerId !== null && pointer.id !== activePointerId) return;
+      activePointerId = null;
+      touchHoldTimer = 0;
+      this.player.setTouchDim(false);
+      this.player.clearTouchMove();
+    });
+
+    this.events.on('update', (_time: number, delta: number) => {
+      if (activePointerId !== null) {
+        touchHoldTimer += delta / 1000;
         if (touchHoldTimer > 0.3) {
-          this.player.targetBrightness = 0.1;
+          this.player.setTouchDim(true);
         }
+      } else {
+        this.player.setTouchDim(false);
       }
     });
   }
@@ -858,37 +966,88 @@ export class GameScene extends Phaser.Scene {
     // Delay scene transition to show particles
     this.time.delayedCall(400, () => {
       const nextIndex = this.levelIndex + 1;
-    if (nextIndex >= ALL_LEVELS.length) {
-      // Game complete - go to end scene
-      this.scene.start('EndScene', { audioEngine: this.audioEngine });
-    } else {
-      this.scene.start('LevelTransitionScene', {
-        audioEngine: this.audioEngine,
-        levelIndex: nextIndex,
-      });
-    }
+      if (nextIndex >= ALL_LEVELS.length) {
+        // Game complete - go to end scene
+        this.scene.start('EndScene', { audioEngine: this.audioEngine });
+      } else {
+        this.scene.start('LevelTransitionScene', {
+          audioEngine: this.audioEngine,
+          levelIndex: nextIndex,
+        });
+      }
     });
   }
 
   private restartLevel(): void {
-    this.player.reset(this.levelData.playerStart.x, this.levelData.playerStart.y);
-    this.moths = this.levelData.moths.map(m => new Moth(m.x, m.y));
+    this.player.reset(
+      this.levelData.playerStart.x,
+      this.levelData.playerStart.y,
+      this.levelData.width,
+      this.levelData.height,
+    );
+    this.moths = this.levelData.moths
+      .filter(m => Boolean(m))
+      .map(m => new Moth(m.x, m.y, this.levelData.width, this.levelData.height));
     this.mothTrails = this.moths.map(() => []);
-    this.shades = this.levelData.shades.map(s => new Shade(s));
-    this.voids = this.levelData.voids.map(v => new VoidEntity(v.x, v.y));
+    this.shades = this.levelData.shades
+      .filter(s => Boolean(s))
+      .map(s => new Shade(s));
+    this.voids = this.levelData.voids
+      .filter(v => Boolean(v))
+      .map(v => new VoidEntity(v.x, v.y));
     this.watcher = this.levelData.watcher ? new Watcher(this.levelData.watcher.x, this.levelData.watcher.y) : null;
-    this.collectibles = this.levelData.collectibles.map(c => ({ ...c, collected: false }));
+    this.collectibles = this.levelData.collectibles
+      .filter(c => Boolean(c))
+      .map(c => ({ ...c, collected: false }));
+    const safeDoors = this.levelData.doors.filter((d): d is Door => Boolean(d && d.rect));
     this.mirrorSystem = new MirrorSystem(
-      [...this.levelData.mirrors],
-      this.levelData.sensors.map(s => ({ ...s })),
-      this.levelData.doors.map(d => ({ ...d, rect: { ...d.rect } })),
+      this.levelData.mirrors.filter(m => Boolean(m)).map(m => ({ ...m })),
+      this.levelData.sensors.filter(s => Boolean(s)).map(s => ({ ...s })),
+      safeDoors.map(d => ({ ...d, rect: { ...d.rect } })),
     );
     this.activeWalls = this.buildActiveWalls();
     this.particles.clear();
     this.playerTrail = [];
+    this.nearestMothDist = Infinity;
+    this.threatPulse = 0;
     this.dead = false;
     this.deathFade = 0;
     this.deathText.setAlpha(0);
     this.restartText.setAlpha(0);
+  }
+
+  private normalizeLevel(level: LevelData | undefined): LevelData {
+    const fallback = ALL_LEVELS[0];
+    const source = level ?? fallback;
+
+    const hasValidPlayerStart =
+      Boolean(source?.playerStart) &&
+      Number.isFinite(source.playerStart.x) &&
+      Number.isFinite(source.playerStart.y);
+
+    const hasValidExit =
+      Boolean(source?.exit) &&
+      Number.isFinite(source.exit.x) &&
+      Number.isFinite(source.exit.y) &&
+      Number.isFinite(source.exit.w) &&
+      Number.isFinite(source.exit.h);
+
+    return {
+      ...fallback,
+      ...source,
+      width: Number.isFinite(source?.width) && source.width > 0 ? source.width : fallback.width,
+      height: Number.isFinite(source?.height) && source.height > 0 ? source.height : fallback.height,
+      playerStart: hasValidPlayerStart ? source.playerStart : fallback.playerStart,
+      exit: hasValidExit ? source.exit : fallback.exit,
+      walls: Array.isArray(source?.walls) ? source.walls : [],
+      moths: Array.isArray(source?.moths) ? source.moths : [],
+      shades: Array.isArray(source?.shades) ? source.shades : [],
+      voids: Array.isArray(source?.voids) ? source.voids : [],
+      collectibles: Array.isArray(source?.collectibles) ? source.collectibles : [],
+      mirrors: Array.isArray(source?.mirrors) ? source.mirrors : [],
+      sensors: Array.isArray(source?.sensors) ? source.sensors : [],
+      doors: Array.isArray(source?.doors) ? source.doors : [],
+      watcher: source?.watcher ?? null,
+    };
   }
 }
