@@ -16,9 +16,12 @@ export class LightRenderer {
     this.darknessCanvas = document.createElement('canvas');
     this.darknessCanvas.width = GAME_WIDTH;
     this.darknessCanvas.height = GAME_HEIGHT;
-    this.darknessCtx = this.darknessCanvas.getContext('2d', { willReadFrequently: true })!;
+    this.darknessCtx = this.darknessCanvas.getContext('2d')!;
 
-    // Create a persistent CanvasTexture — no per-frame create/destroy
+    // Create a persistent CanvasTexture — remove existing first to avoid key collision
+    if (scene.textures.exists('__darkness__')) {
+      scene.textures.remove('__darkness__');
+    }
     const ct = scene.textures.createCanvas('__darkness__', GAME_WIDTH, GAME_HEIGHT);
     if (ct) this.canvasTexture = ct;
 
@@ -68,32 +71,25 @@ export class LightRenderer {
     ctx.arc(px, py, radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Step 3a: Moth glow — tiny warm light around each moth
+    // Step 3a: Moth glow
     if (moths && moths.length > 0) {
       ctx.globalCompositeOperation = 'destination-out';
+      const maxMothGlowDistSq = (radius + 160) * (radius + 160);
       for (const moth of moths) {
         const mx = moth.x - ox;
         const my = moth.y - oy;
-        const mothGrad = ctx.createRadialGradient(mx, my, 0, mx, my, 25);
+        if (mx < -40 || mx > GAME_WIDTH + 40 || my < -40 || my > GAME_HEIGHT + 40) continue;
+        const dx = moth.x - player.x;
+        const dy = moth.y - player.y;
+        if (dx * dx + dy * dy > maxMothGlowDistSq) continue;
+        const mothGlowR = 22;
+        const mothGrad = ctx.createRadialGradient(mx, my, 0, mx, my, mothGlowR);
         mothGrad.addColorStop(0, 'rgba(220, 215, 200, 0.4)');
         mothGrad.addColorStop(0.5, 'rgba(200, 195, 180, 0.15)');
         mothGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = mothGrad;
         ctx.beginPath();
-        ctx.arc(mx, my, 25, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Warm tint for moth glow
-      ctx.globalCompositeOperation = 'source-atop';
-      for (const moth of moths) {
-        const mx = moth.x - ox;
-        const my = moth.y - oy;
-        const mothWarm = ctx.createRadialGradient(mx, my, 0, mx, my, 20);
-        mothWarm.addColorStop(0, 'rgba(230, 220, 190, 0.04)');
-        mothWarm.addColorStop(1, 'rgba(200, 190, 170, 0)');
-        ctx.fillStyle = mothWarm;
-        ctx.beginPath();
-        ctx.arc(mx, my, 20, 0, Math.PI * 2);
+        ctx.arc(mx, my, mothGlowR, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -102,29 +98,33 @@ export class LightRenderer {
     if (watcherX !== undefined && watcherY !== undefined) {
       const wx = watcherX - ox;
       const wy = watcherY - oy;
-      ctx.globalCompositeOperation = 'destination-out';
-      const watcherGrad = ctx.createRadialGradient(wx, wy, 0, wx, wy, 120);
-      watcherGrad.addColorStop(0, 'rgba(138, 180, 232, 0.8)');
-      watcherGrad.addColorStop(0.4, 'rgba(100, 150, 220, 0.5)');
-      watcherGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = watcherGrad;
-      ctx.beginPath();
-      ctx.arc(wx, wy, 120, 0, Math.PI * 2);
-      ctx.fill();
+      const watcherR = 120;
+      if (wx >= -watcherR && wx <= GAME_WIDTH + watcherR && wy >= -watcherR && wy <= GAME_HEIGHT + watcherR) {
+        ctx.globalCompositeOperation = 'destination-out';
+        const watcherGrad = ctx.createRadialGradient(wx, wy, 0, wx, wy, watcherR);
+        watcherGrad.addColorStop(0, 'rgba(138, 180, 232, 0.8)');
+        watcherGrad.addColorStop(0.4, 'rgba(100, 150, 220, 0.5)');
+        watcherGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = watcherGrad;
+        ctx.beginPath();
+        ctx.arc(wx, wy, watcherR, 0, Math.PI * 2);
+        ctx.fill();
 
-      // Cold tint back
-      ctx.globalCompositeOperation = 'source-atop';
-      const coldGrad = ctx.createRadialGradient(wx, wy, 0, wx, wy, 100);
-      coldGrad.addColorStop(0, 'rgba(138, 180, 232, 0.06)');
-      coldGrad.addColorStop(1, 'rgba(100, 150, 220, 0)');
-      ctx.fillStyle = coldGrad;
-      ctx.beginPath();
-      ctx.arc(wx, wy, 120, 0, Math.PI * 2);
-      ctx.fill();
+        // Cold tint back
+        ctx.globalCompositeOperation = 'source-atop';
+        const coldGrad = ctx.createRadialGradient(wx, wy, 0, wx, wy, 100);
+        coldGrad.addColorStop(0, 'rgba(138, 180, 232, 0.06)');
+        coldGrad.addColorStop(1, 'rgba(100, 150, 220, 0)');
+        ctx.fillStyle = coldGrad;
+        ctx.beginPath();
+        ctx.arc(wx, wy, watcherR, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Step 4: Copy canvas data to persistent CanvasTexture and draw
     const texCtx = this.canvasTexture.getContext();
+    texCtx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     texCtx.drawImage(this.darknessCanvas, 0, 0);
     this.canvasTexture.update();
 
